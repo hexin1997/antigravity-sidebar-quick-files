@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +40,19 @@ function isExistingDirectory(p) {
   }
 }
 
+function isTrivialFallbackDir(dirPath) {
+  if (!dirPath) return true;
+  const key = toPathKey(dirPath);
+  const homeKey = toPathKey(os.homedir());
+  if (key === homeKey) return true;
+  if (IS_WIN) {
+    const winDir = process.env.SystemRoot || 'C:\\Windows';
+    if (key === toPathKey(path.join(winDir, 'System32'))) return true;
+    if (key === toPathKey(winDir)) return true;
+  }
+  return false;
+}
+
 function getDataDir() {
   const envData = process.env.PLUGIN_DATA?.trim();
   if (envData) return envData;
@@ -46,6 +60,23 @@ function getDataDir() {
   if (envRoot) return path.join(envRoot, '.data');
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   return path.join(path.resolve(scriptDir, '..'), '.data');
+}
+
+function isInternalPluginDir(p) {
+  if (!p) return false;
+  const pluginRootNorm = normalizeWinPath(
+    process.env.PLUGIN_ROOT?.trim() || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  );
+  const dataDirNorm = normalizeWinPath(getDataDir());
+  const pk = toPathKey(p);
+  const sep = IS_WIN ? '\\' : '/';
+  for (const base of [pluginRootNorm, dataDirNorm]) {
+    if (!base) continue;
+    const bk = toPathKey(base);
+    const pref = bk.endsWith(sep) ? bk : `${bk}${sep}`;
+    if (pk === bk || pk.startsWith(pref)) return true;
+  }
+  return false;
 }
 
 function readRegistry(registryFile) {
@@ -128,6 +159,17 @@ async function main() {
     const convId = typeof payload.conversationId === 'string' && payload.conversationId.trim()
       ? payload.conversationId.trim()
       : null;
+    const rootConvId = typeof payload.rootConversationId === 'string' && payload.rootConversationId.trim()
+      ? payload.rootConversationId.trim()
+      : null;
+    const isSubagent = Boolean(rootConvId && convId && rootConvId !== convId);
+    if (isSubagent) {
+      return;
+    }
+
+    const isUserTurnStart =
+      payload.hookEventName === 'PreInvocation' &&
+      (payload.invocationNum === 0 || payload.invocationNum === undefined);
 
     const rawPaths = [];
     if (Array.isArray(payload.workspacePaths)) {
@@ -150,17 +192,36 @@ async function main() {
       validWorkspaces.push(norm);
     }
 
-    const validCwd = cwdNorm && isExistingDirectory(cwdNorm) ? cwdNorm : null;
-    if (validWorkspaces.length === 0 && !validCwd) return;
+    const validCwd =
+      cwdNorm &&
+      isExistingDirectory(cwdNorm) &&
+      !isTrivialFallbackDir(cwdNorm) &&
+      !isInternalPluginDir(cwdNorm)
+        ? cwdNorm
+        : null;
+    if (validWorkspaces.length === 0 && !validCwd && !(isUserTurnStart && convId)) return;
 
     const registryFile = path.join(getDataDir(), 'workspace_registry.json');
     const registry = readRegistry(registryFile);
 
     if (convId) {
+      const existingConv = registry.byConversation[convId] && typeof registry.byConversation[convId] === 'object'
+        ? registry.byConversation[convId]
+        : null;
+      const prevPromptSeq = Number(existingConv?.promptSeq) || 0;
+      const prevLastPromptAt = Number(existingConv?.lastPromptAt) || 0;
+      const nextPromptSeq = isUserTurnStart ? prevPromptSeq + 1 : prevPromptSeq;
+      const nextLastPromptAt = isUserTurnStart ? now : prevLastPromptAt;
+      const nextPaths = validWorkspaces.length > 0
+        ? validWorkspaces
+        : (Array.isArray(existingConv?.workspacePaths) ? existingConv.workspacePaths : []);
+      const nextCwd = validCwd || (typeof existingConv?.cwd === 'string' ? existingConv.cwd : null);
       registry.byConversation[convId] = {
-        workspacePaths: validWorkspaces,
-        cwd: validCwd,
+        workspacePaths: nextPaths,
+        cwd: nextCwd,
         updatedAt: now,
+        promptSeq: nextPromptSeq,
+        lastPromptAt: nextLastPromptAt,
       };
       // Prune to most recent MAX_CONVERSATIONS entries
       const entries = Object.entries(registry.byConversation)
@@ -168,7 +229,9 @@ async function main() {
         .sort((a, b) => (Number(b[1].updatedAt) || 0) - (Number(a[1].updatedAt) || 0))
         .slice(0, MAX_CONVERSATIONS);
       registry.byConversation = Object.fromEntries(entries);
-      registry.lastConversationId = convId;
+      if (validWorkspaces.length > 0 || validCwd) {
+        registry.lastConversationId = convId;
+      }
     }
 
     const primary = validWorkspaces[0] ?? validCwd;

@@ -176,8 +176,8 @@ export function fromFileUri(uri) {
   if (!trimmed.toLowerCase().startsWith('file://')) {
     return normalizeWinPath(trimmed);
   }
-  // Fix Windows percent-encoded drive colon (e.g. file:///e%3A/...) which throws ERR_INVALID_FILE_URL_PATH in Node
-  trimmed = trimmed.replace(/^file:\/\/\/([a-zA-Z])%3[aA](?=\/|$)/, 'file:///$1:');
+  // Fix Windows percent-encoded drive colon (e.g. file:///e%3A/... or file://localhost/e%3A/...) which throws ERR_INVALID_FILE_URL_PATH in Node
+  trimmed = trimmed.replace(/^file:\/\/(?:localhost)?\/([a-zA-Z])%3[aA](?=\/|$)/i, 'file:///$1:');
   try {
     return normalizeWinPath(fileURLToPath(trimmed));
   } catch {
@@ -237,26 +237,48 @@ function isSafeConversationId(convId) {
 
 function findAgentApiExecutable() {
   const fromEnv = process.env.ANTIGRAVITY_AGENTAPI_EXE?.trim();
-  if (fromEnv) return fromEnv;
-  if (IS_WIN && process.env.LOCALAPPDATA) {
-    const fallback = path.join(
-      process.env.LOCALAPPDATA,
-      'Programs',
-      'antigravity',
-      'resources',
-      'bin',
-      'language_server.exe',
-    );
-    if (fs.existsSync(fallback)) return fallback;
+  if (fromEnv && fs.existsSync(fromEnv)) return { exe: fromEnv, useCmd: false };
+  const agyBinDir = path.join(os.homedir(), '.gemini', 'antigravity', 'bin');
+  if (IS_WIN) {
+    const batPath = path.join(agyBinDir, 'agentapi.bat');
+    if (fs.existsSync(batPath)) {
+      try {
+        const content = fs.readFileSync(batPath, 'utf8');
+        const m = content.match(/"([^"]+?\.exe)"/i);
+        if (m && m[1] && fs.existsSync(m[1])) {
+          return { exe: m[1], useCmd: false };
+        }
+      } catch {
+        // fall through
+      }
+      return { exe: batPath, useCmd: true };
+    }
+    const winCandidates = [
+      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'antigravity', 'resources', 'bin', 'language_server.exe'),
+      'C:\\Program Files\\Antigravity\\resources\\bin\\language_server.exe',
+    ].filter(Boolean);
+    for (const cand of winCandidates) {
+      if (fs.existsSync(cand)) return { exe: cand, useCmd: false };
+    }
+    return null;
   }
-  return 'agentapi';
+  const posixCandidates = [
+    path.join(agyBinDir, 'agentapi'),
+    process.platform === 'darwin' ? '/Applications/Antigravity.app/Contents/Resources/bin/language_server' : null,
+  ].filter(Boolean);
+  for (const cand of posixCandidates) {
+    if (fs.existsSync(cand)) return { exe: cand, useCmd: false };
+  }
+  return null;
 }
 
 export async function resolveWorkspaceFromAgentApi(conversationId) {
-  if (!process.env.ANTIGRAVITY_LS_ADDRESS && !process.env.ANTIGRAVITY_AGENTAPI_EXE) {
+  if (process.env.QF_DISABLE_AGENTAPI === '1' || !process.env.ANTIGRAVITY_LS_ADDRESS) {
     return [];
   }
   if (!isSafeConversationId(conversationId)) return [];
+  const found = findAgentApiExecutable();
+  if (!found) return [];
   const convId = conversationId.trim();
   const cached = agentApiCache.get(convId);
   if (cached) {
@@ -267,13 +289,15 @@ export async function resolveWorkspaceFromAgentApi(conversationId) {
   if (agentApiInflight.has(convId)) return agentApiInflight.get(convId);
 
   const task = new Promise((resolve) => {
-    const exe = findAgentApiExecutable();
-    const needsPrefix = exe && !path.basename(exe).toLowerCase().startsWith('agentapi');
-    const args = [...(needsPrefix ? ['agentapi'] : []), 'get-conversation-metadata', convId];
+    const needsPrefix = !found.useCmd && !path.basename(found.exe).toLowerCase().startsWith('agentapi');
+    const execExe = found.useCmd ? 'cmd.exe' : found.exe;
+    const execArgs = found.useCmd
+      ? ['/d', '/s', '/c', found.exe, 'get-conversation-metadata', convId]
+      : [...(needsPrefix ? ['agentapi'] : []), 'get-conversation-metadata', convId];
 
     execFile(
-      exe,
-      args,
+      execExe,
+      execArgs,
       { encoding: 'utf8', timeout: 2000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
       (err, stdout) => {
         if (err || !stdout) {
@@ -298,6 +322,9 @@ export async function resolveWorkspaceFromAgentApi(conversationId) {
               if (typeof w?.workspaceFolderAbsoluteUri === 'string' && w.workspaceFolderAbsoluteUri.trim()) {
                 rawUris.push(w.workspaceFolderAbsoluteUri.trim());
               }
+              if (typeof w?.gitRootAbsoluteUri === 'string' && w.gitRootAbsoluteUri.trim()) {
+                rawUris.push(w.gitRootAbsoluteUri.trim());
+              }
             }
           }
           if (Array.isArray(meta.workspaceUris)) {
@@ -309,7 +336,7 @@ export async function resolveWorkspaceFromAgentApi(conversationId) {
           const resolved = [];
           for (const u of rawUris) {
             const p = fromFileUri(u);
-            if (!p || !isExistingDirectory(p)) continue;
+            if (!p || !isExistingDirectory(p) || isTrivialFallbackDir(p)) continue;
             const k = toPathKey(p);
             if (seen.has(k)) continue;
             seen.add(k);
@@ -379,6 +406,8 @@ export class WorkspaceRegistry {
         for (const v of Object.values(byConversation)) {
           const t = Number(v?.updatedAt) || 0;
           if (t > maxTs) maxTs = t;
+          const pt = Number(v?.lastPromptAt) || 0;
+          if (pt > maxTs) maxTs = pt;
         }
         for (const item of recentWorkspaces) {
           const t = Number(item?.lastUsedAt) || 0;
@@ -475,7 +504,22 @@ export class WorkspaceRegistry {
 
     const now = Date.now();
     const reg = this.read();
-    if (!overwrite && reg.byConversation[conversationId]) {
+    const existingConv = reg.byConversation[conversationId];
+    const existingHasValidWs = Boolean(
+      existingConv &&
+      (
+        (Array.isArray(existingConv.workspacePaths) &&
+          existingConv.workspacePaths.some((p) => {
+            const n = normalizeWinPath(p);
+            return n && isExistingDirectory(n) && !isTrivialFallbackDir(n);
+          })) ||
+        (typeof existingConv.cwd === 'string' &&
+          existingConv.cwd &&
+          isExistingDirectory(normalizeWinPath(existingConv.cwd)) &&
+          !isTrivialFallbackDir(normalizeWinPath(existingConv.cwd)))
+      ),
+    );
+    if (!overwrite && existingHasValidWs) {
       return false;
     }
     const byConv = { ...reg.byConversation };
@@ -483,6 +527,8 @@ export class WorkspaceRegistry {
       workspacePaths: valid,
       cwd: valid[0],
       updatedAt: now,
+      promptSeq: Number(existingConv?.promptSeq) || 0,
+      lastPromptAt: Number(existingConv?.lastPromptAt) || 0,
     };
     const convEntries = Object.entries(byConv)
       .filter(([, v]) => v && typeof v === 'object')
@@ -688,6 +734,7 @@ export class WorkspaceRegistry {
       for (const wp of convCandidates) {
         const normWp = normalizeWinPath(wp);
         if (!normWp || !isExistingDirectoryCached(normWp)) continue;
+        if (list.length === 0 && isTrivialFallbackDir(normWp)) continue;
         const wpKey = toPathKey(normWp);
         if (dismissedKeys && dismissedKeys.has(wpKey)) continue;
         matchedConv = true;
@@ -782,13 +829,19 @@ export class WorkspaceRegistry {
 
     const workspaces = [...seen.values()];
     const finalActive = active || workspaces[0] || null;
+    const promptConvId = conversationId || reg.lastConversationId || null;
+    const promptRec = promptConvId && reg.byConversation[promptConvId]
+      ? reg.byConversation[promptConvId]
+      : null;
     const resolved = {
       activeWorkspace: finalActive ? finalActive.path : null,
       activeSource: finalActive ? finalActive.source : null,
       currentConversationId: conversationId || null,
-      conversationMapped: Boolean(conversationId && (hasConvRecord || matchedConv || apiPaths.length > 0)),
+      conversationMapped: Boolean(conversationId && (matchedConv || apiPaths.length > 0)),
       registryUpdatedAt: effectiveRegistryUpdatedAt,
       lastConversationId: reg.lastConversationId || null,
+      convPromptSeq: Number(promptRec?.promptSeq) || 0,
+      convLastPromptAt: Number(promptRec?.lastPromptAt) || 0,
       workspaces,
     };
     this._resolvedCacheKey = resCacheKey;

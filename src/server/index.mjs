@@ -19,7 +19,7 @@ import {
 } from './workspace.mjs';
 
 const APP_URI = 'ui://quick-files/app.html';
-const SERVER_INFO = { name: 'quick-files', version: '1.5.4' };
+const SERVER_INFO = { name: 'quick-files', version: '1.5.6' };
 
 function parseCliArgs(argv) {
   let pluginRoot = process.env.PLUGIN_ROOT?.trim() || '';
@@ -386,6 +386,7 @@ async function resolveContextWithDiag(args, metaHints, toolName) {
     argsKeys: Object.keys(args || {}),
     hasConversationId: Boolean(convId),
     hasAgentApiEnv: Boolean(process.env.ANTIGRAVITY_AGENTAPI_EXE),
+    hasLsAddress: Boolean(process.env.ANTIGRAVITY_LS_ADDRESS),
     resolvedActiveWorkspace: ctx.activeWorkspace,
     resolvedSource: ctx.activeSource,
     registryUpdatedAt: ctx.registryUpdatedAt,
@@ -485,8 +486,9 @@ async function handleToolCall(name, args, metaHints) {
         return toolOk('已取消选择目录', { cancelled: true, unsupported: Boolean(picked.unsupported), path: null });
       }
       const entry = registry.addManualWorkspace(picked.path);
-      const boundConversation = metaHints.conversationId
-        ? registry.recordConversationWorkspace(metaHints.conversationId, [entry.path], { overwrite: false })
+      const convId = args.conversationId || metaHints.conversationId || null;
+      const boundConversation = convId
+        ? registry.recordConversationWorkspace(convId, [entry.path], { overwrite: false })
         : false;
       const rootListing = await tryListRoot(entry.path, args.showHidden);
       return toolOk(`已添加工作区：${entry.path}`, { cancelled: false, path: entry.path, boundConversation, workspace: entry, rootListing });
@@ -494,8 +496,9 @@ async function handleToolCall(name, args, metaHints) {
 
     case 'qf_add_workspace': {
       const entry = registry.addManualWorkspace(args.path);
-      const boundConversation = metaHints.conversationId
-        ? registry.recordConversationWorkspace(metaHints.conversationId, [entry.path], { overwrite: false })
+      const convId = args.conversationId || metaHints.conversationId || null;
+      const boundConversation = convId
+        ? registry.recordConversationWorkspace(convId, [entry.path], { overwrite: false })
         : false;
       const rootListing = await tryListRoot(entry.path, args.showHidden);
       return toolOk(`已添加工作区：${entry.path}`, { ok: true, boundConversation, workspace: entry, rootListing });
@@ -506,8 +509,9 @@ async function handleToolCall(name, args, metaHints) {
       if (!normPath || !isExistingDirectory(normPath)) {
         throw new Error(`目录不存在或无法访问：${args.path}`);
       }
-      const boundConversation = metaHints.conversationId
-        ? registry.recordConversationWorkspace(metaHints.conversationId, [normPath], { overwrite: false })
+      const convId = args.conversationId || metaHints.conversationId || null;
+      const boundConversation = convId
+        ? registry.recordConversationWorkspace(convId, [normPath], { overwrite: false })
         : false;
       const workspace = {
         path: normPath,

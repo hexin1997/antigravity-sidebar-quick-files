@@ -1593,7 +1593,7 @@ html[data-theme="dark"] .qf-toast {
     return fallback || '操作失败';
   }
 
-  const app = new McpAppClient({ name: '文件快选', version: '1.5.4' }, {});
+  const app = new McpAppClient({ name: '文件快选', version: '1.5.6' }, {});
 
   const state = {
     theme: 'light',
@@ -1639,7 +1639,9 @@ html[data-theme="dark"] .qf-toast {
     selectableCount: 0,
     // Attached context (@ pills)
     staged: new Map(),         // pathKey -> FileEntry
-    stagedByConv: new Map(),   // convId -> Map<pathKey, FileEntry> (LRU 30)
+    stagedAtByKey: new Map(),  // pathKey -> timestamp ms when staged
+    stagedByConv: new Map(),   // convId -> { staged, stagedAt } (LRU 30)
+    lastPromptSeqByConv: new Map(), // convId -> last seen convPromptSeq (LRU 50)
     lastStagedSig: null,
     modelContextSeq: 0,
     locateSeq: 0,
@@ -2341,7 +2343,10 @@ html[data-theme="dark"] .qf-toast {
     if (prevConvId) {
       state.stagedByConv.delete(prevConvId);
       if (state.staged.size > 0) {
-        state.stagedByConv.set(prevConvId, new Map(state.staged));
+        state.stagedByConv.set(prevConvId, {
+          staged: new Map(state.staged),
+          stagedAt: new Map(state.stagedAtByKey),
+        });
         while (state.stagedByConv.size > 30) {
           const oldest = state.stagedByConv.keys().next().value;
           state.stagedByConv.delete(oldest);
@@ -2349,8 +2354,37 @@ html[data-theme="dark"] .qf-toast {
       }
     }
     const restored = nextConvId ? state.stagedByConv.get(nextConvId) : null;
-    state.staged = restored ? new Map(restored) : new Map();
+    state.staged = restored ? new Map(restored.staged) : new Map();
+    state.stagedAtByKey = restored ? new Map(restored.stagedAt) : new Map();
     state.lastStagedSig = null;
+  }
+
+  function syncPromptTurnClear(convId, incomingPromptSeq, incomingPromptAt) {
+    if (!Number.isFinite(incomingPromptSeq) || incomingPromptSeq < 0) return;
+    const key = convId || '__default__';
+    const prev = state.lastPromptSeqByConv.get(key);
+    state.lastPromptSeqByConv.set(key, incomingPromptSeq);
+    if (state.lastPromptSeqByConv.size > 50) {
+      const oldest = state.lastPromptSeqByConv.keys().next().value;
+      state.lastPromptSeqByConv.delete(oldest);
+    }
+    if (prev === undefined || incomingPromptSeq <= prev) return;
+    if (state.staged.size === 0) return;
+
+    const cutoff = Number.isFinite(incomingPromptAt) && incomingPromptAt > 0 ? incomingPromptAt : Infinity;
+    let removed = 0;
+    for (const k of [...state.staged.keys()]) {
+      const stagedAt = state.stagedAtByKey.get(k) || 0;
+      if (stagedAt <= cutoff) {
+        state.staged.delete(k);
+        state.stagedAtByKey.delete(k);
+        removed++;
+      }
+    }
+    if (removed > 0) {
+      syncRowStates();
+      syncModelContext();
+    }
   }
 
   function renderStagedTray() {
@@ -2679,13 +2713,39 @@ html[data-theme="dark"] .qf-toast {
       }
       const box = document.createElement('div');
       box.className = 'state-box';
-      box.innerHTML = '<div>暂未检测到工作区目录</div>';
+      const title = document.createElement('div');
+      title.style.fontWeight = '500';
+      title.style.color = 'var(--qf-fg-2)';
+      title.textContent = '暂未检测到当前对话的工作区目录';
+      box.appendChild(title);
+      const sub = document.createElement('div');
+      sub.style.cssText = 'font-size:11.5px;color:var(--qf-fg-3);line-height:1.45;max-width:240px;';
+      sub.textContent = '如左侧会话未按项目分组，可直接选择或输入目录并自动绑定';
+      box.appendChild(sub);
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'state-btn primary';
       btn.textContent = '选择本地文件夹';
       btn.onclick = () => triggerFolderPicker();
-      box.appendChild(btn);
+      btnRow.appendChild(btn);
+      const manualBtn = document.createElement('button');
+      manualBtn.type = 'button';
+      manualBtn.className = 'state-btn';
+      manualBtn.textContent = '手动输入路径';
+      manualBtn.onclick = (e) => {
+        e.stopPropagation();
+        closeContextMenu();
+        renderWsMenu();
+        state.paneWasHidden = false;
+        state.wsMenuOpenedAt = Date.now();
+        dom.wsMenu.classList.add('open');
+        dom.wsAddBox.classList.add('open');
+        dom.wsAddInput.focus();
+      };
+      btnRow.appendChild(manualBtn);
+      box.appendChild(btnRow);
       dom.tree.appendChild(box);
       renderSelectionBar();
       renderFooter();
@@ -3174,12 +3234,15 @@ html[data-theme="dark"] .qf-toast {
     } = {},
   ) {
     if (!wsPath) {
+      const prevRoot = state.workspaceRoot;
       state.workspaceSeq++;
       state.searchSeq++;
       state.locateSeq++;
       clearLocateFlash();
-      closeContextMenu();
-      closeWsMenu();
+      if (prevRoot !== null) {
+        closeContextMenu();
+        closeWsMenu();
+      }
       clearTimeout(searchDebounce);
       state.workspaceRoot = null;
       state.rootLoadedOnce = false;
@@ -3365,8 +3428,10 @@ html[data-theme="dark"] .qf-toast {
   async function stageEntries(entries) {
     const valid = entries.filter(Boolean);
     if (valid.length === 0) return;
+    const now = Date.now();
     for (const entry of valid) {
       state.staged.set(entry.pathKey, entry);
+      state.stagedAtByKey.set(entry.pathKey, now);
     }
     syncRowStates();
     const ok = await syncModelContext();
@@ -3384,6 +3449,7 @@ html[data-theme="dark"] .qf-toast {
     let removed = 0;
     for (const entry of valid) {
       if (state.staged.delete(entry.pathKey)) removed++;
+      state.stagedAtByKey.delete(entry.pathKey);
     }
     syncRowStates();
     // Always sync even when local map did not have the entry (clears stale pills after iframe reload)
@@ -3397,6 +3463,7 @@ html[data-theme="dark"] .qf-toast {
 
   async function clearAllStaged() {
     state.staged.clear();
+    state.stagedAtByKey.clear();
     syncRowStates();
     const ok = await syncModelContext('已清空当前对话的 @ 附加项');
     if (!ok) syncRowStates();
@@ -3702,7 +3769,7 @@ html[data-theme="dark"] .qf-toast {
     if (state.currentConversationId && !state.conversationMapped) {
       const hint = document.createElement('div');
       hint.style.cssText = 'padding:6px 8px;margin-bottom:4px;border-radius:6px;background:var(--qf-bg-info);color:var(--qf-fg-info);font-size:11px;line-height:1.4;';
-      hint.textContent = '当前旧对话未记录目录，选择下方目录将自动绑定';
+      hint.textContent = '当前对话未关联工作区，选择或添加目录将自动绑定';
       dom.wsMenuList.appendChild(hint);
     }
     if (
@@ -3969,6 +4036,8 @@ html[data-theme="dark"] .qf-toast {
       const incomingKey = incoming ? toPathKeyClient(incoming) : null;
       const incomingConvId = ctx.currentConversationId || null;
       const incomingEpoch = Number.isFinite(ctx.convSwitchEpoch) ? ctx.convSwitchEpoch : null;
+      const incomingPromptSeq = Number.isFinite(ctx.convPromptSeq) ? ctx.convPromptSeq : null;
+      const incomingPromptAt = Number.isFinite(ctx.convLastPromptAt) ? ctx.convLastPromptAt : 0;
       const incomingRegConvId =
         typeof ctx.lastConversationId === 'string' && ctx.lastConversationId.trim()
           ? ctx.lastConversationId.trim()
@@ -3985,13 +4054,25 @@ html[data-theme="dark"] .qf-toast {
 
       const regUpdatedAt = Number(ctx.registryUpdatedAt) || 0;
       state.lastRegistryUpdatedAt = Math.max(state.lastRegistryUpdatedAt, regUpdatedAt);
+      const wasBootstrapping = state.bootstrapping;
       state.bootstrapping = false;
 
       if (!state.workspaceRoot) {
         state.lastHostWorkspaceKey = incomingKey;
         state.lastConvSwitchEpoch = incomingEpoch;
         if (incomingRegConvId) state.lastRegistryConvId = incomingRegConvId;
-        await loadWorkspace(incoming, { forceRefresh: true, preloadedRootListing });
+        if (incomingPromptSeq !== null) {
+          syncPromptTurnClear(incomingConvId || state.currentConversationId, incomingPromptSeq, incomingPromptAt);
+        }
+        if (incoming) {
+          await loadWorkspace(incoming, { forceRefresh: true, preloadedRootListing });
+        } else if (wasBootstrapping || convSwitched) {
+          if (convSwitched) {
+            closeContextMenu();
+            closeWsMenu();
+          }
+          renderTree();
+        }
         return;
       }
 
@@ -4003,6 +4084,9 @@ html[data-theme="dark"] .qf-toast {
         if (incomingRegConvId) state.lastRegistryConvId = incomingRegConvId;
         // Isolate staged pills per conversation while restoring prior conversation's pills on return
         switchConversationStaged(prevConvId, incomingConvId);
+        if (incomingPromptSeq !== null) {
+          syncPromptTurnClear(incomingConvId, incomingPromptSeq, incomingPromptAt);
+        }
         state.multiSelectMode = false;
         state.explicitMultiSession = false;
         state.selected.clear();
@@ -4032,6 +4116,10 @@ html[data-theme="dark"] .qf-toast {
           }
         }
         return;
+      }
+
+      if (incomingPromptSeq !== null) {
+        syncPromptTurnClear(incomingConvId || state.currentConversationId, incomingPromptSeq, incomingPromptAt);
       }
 
       const hostWsChanged = Boolean(incomingKey && incomingKey !== state.lastHostWorkspaceKey);
@@ -4617,9 +4705,14 @@ html[data-theme="dark"] .qf-toast {
     state.gotInitialResult = true;
     state.bootstrapping = false;
     closeContextMenu();
-    closeWsMenu();
     const data = extractStructured(result);
     if (data && (Array.isArray(data.workspaces) || data.activeWorkspace)) {
+      const incomingConv = data.currentConversationId || null;
+      const convChanged = Boolean(incomingConv && state.currentConversationId && incomingConv !== state.currentConversationId);
+      const active = data.activeWorkspace || null;
+      if (convChanged || active) {
+        closeWsMenu();
+      }
       state.workspaces = Array.isArray(data.workspaces) ? data.workspaces : [];
       state.lastRegistryUpdatedAt = Math.max(state.lastRegistryUpdatedAt, Number(data.registryUpdatedAt) || 0);
       if (Number.isFinite(data.convSwitchEpoch)) {
@@ -4628,8 +4721,8 @@ html[data-theme="dark"] .qf-toast {
       if (typeof data.lastConversationId === 'string' && data.lastConversationId.trim()) {
         state.lastRegistryConvId = data.lastConversationId.trim();
       }
-      if (data.currentConversationId && state.currentConversationId && data.currentConversationId !== state.currentConversationId) {
-        switchConversationStaged(state.currentConversationId, data.currentConversationId);
+      if (convChanged) {
+        switchConversationStaged(state.currentConversationId, incomingConv);
         state.multiSelectMode = false;
         state.explicitMultiSession = false;
         state.selected.clear();
@@ -4637,13 +4730,20 @@ html[data-theme="dark"] .qf-toast {
         state.focusKey = null;
         clearLocateFlash();
       }
-      if (data.currentConversationId) state.currentConversationId = data.currentConversationId;
+      if (incomingConv) state.currentConversationId = incomingConv;
+      if (Number.isFinite(data.convPromptSeq)) {
+        syncPromptTurnClear(
+          incomingConv || state.currentConversationId,
+          data.convPromptSeq,
+          Number.isFinite(data.convLastPromptAt) ? data.convLastPromptAt : 0,
+        );
+      }
       state.conversationMapped = data.conversationMapped !== false;
-      const active = data.activeWorkspace || null;
       state.lastHostWorkspaceKey = active ? toPathKeyClient(active) : null;
       state.manualPinned = false;
       loadWorkspace(active, { forceRefresh: true, clearSearch: true, preloadedRootListing: data.rootListing || null });
     } else {
+      if (state.workspaceRoot) closeWsMenu();
       fetchContextAndSync({ refreshFiles: false, activeSignal: true });
     }
   };

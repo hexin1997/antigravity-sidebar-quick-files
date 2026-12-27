@@ -2,7 +2,7 @@
   "name": "quick-files",
   "displayName": "文件快选",
   "description": "增强版侧边栏文件浏览器：自动跟随当前对话工作区，支持右键 @ 添加/取消添加、用默认方式打开、打开文件所在位置及流畅键盘导航。",
-  "version": "1.5.4",
+  "version": "1.5.6",
   "author": {
     "name": "爱摸鱼的喵喵",
     "url": "https://github.com/hexin1997"
