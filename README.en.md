@@ -171,7 +171,7 @@ node scripts/build.mjs
 ## ⭐ Support
 
 > [!TIP]
-> If **Quick Files** makes your Google Antigravity workflow smoother, please consider giving this repository a **Star ⭐** in the top-right corner! Bug reports, feature ideas, and feedback are always welcome — and feel free to share it with friends using Antigravity 🙌
+> I'm a student and indie developer, so every **Star ⭐** truly means a lot to me and keeps this project going! If **Quick Files** makes your Google Antigravity workflow smoother, please consider starring this repository in the top-right corner — feedback, issues, and shares with fellow Antigravity users are always welcome 🙌
 
 ---
 

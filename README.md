@@ -171,7 +171,7 @@ node scripts/build.mjs
 ## ⭐ 支持项目
 
 > [!TIP]
-> 如果 **文件快选 (Quick Files)** 让你的 Antigravity 使用体验顺手了不少，欢迎点击仓库右上角点一个 **Star ⭐** 支持一下！也欢迎提 Issue 反馈问题与建议，或分享给同样在使用 Antigravity 的朋友 🙌
+> 作者是一名学生 & 个人开发者，您的 **Star ⭐** 对我非常重要，也是我持续维护和迭代的最大动力！如果 **文件快选 (Quick Files)** 让你的 Antigravity 使用体验顺手了不少，欢迎点击右上角点亮一颗 **Star ⭐**，也欢迎提 Issue 反馈问题与建议，或分享给同样在使用 Antigravity 的朋友 🙌
 
 ---
 
