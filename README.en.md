@@ -168,6 +168,13 @@ node scripts/build.mjs
 
 ---
 
+## ⭐ Support
+
+> [!TIP]
+> If **Quick Files** makes your Google Antigravity workflow smoother, please consider giving this repository a **Star ⭐** in the top-right corner! Bug reports, feature ideas, and feedback are always welcome — and feel free to share it with friends using Antigravity 🙌
+
+---
+
 ## License
 
 [MIT](./LICENSE) © [爱摸鱼的喵喵](https://github.com/hexin1997)
