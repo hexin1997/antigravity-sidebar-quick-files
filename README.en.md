@@ -33,6 +33,25 @@ A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades th
       <br /><sub>Amber <code>−</code> partial / blue <code>✓</code> full checkboxes, collapse-safe selection, batch <code>@</code>, and auto-clear after send</sub>
     </td>
   </tr>
+  <tr>
+    <th align="center">4. Multi-Workspace Auto-Follow & Quick Return</th>
+    <th align="center">5. Instant Search Highlight & Folder Jump</th>
+    <th align="center">6. Native Dark Theme & Rich File Icons</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/images/04-workspace-switcher.png" width="240" alt="Workspace dropdown switcher with one-click return to current conversation workspace and remove button" />
+      <br /><sub>Temporarily browse any folder and return to the active workspace in one click; hover <code>×</code> removes entries without deleting files</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/images/05-search-highlight.png" width="240" alt="Instant search with highlighted matches and relative subpaths" />
+      <br /><sub>Press <code>Ctrl+F</code> / <code>/</code> for live filtering with yellow highlights and subpaths; single-click a folder to jump and expand it in the tree</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/images/06-dark-theme-icons.png" width="240" alt="Native dark theme with custom SVG icons for Word, PPT, Excel, CSV, PDF, LaTeX, Jupyter, archives, and code" />
+      <br /><sub>Follows host light/dark theme with crisp icons for Word, PPT, Excel, CSV, PDF, LaTeX, Jupyter, data, archives, and code files</sub>
+    </td>
+  </tr>
 </table>
 
 ---
