@@ -1,0 +1,9 @@
+{
+  "name": "quick-files",
+  "version": "1.5.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

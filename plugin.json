@@ -1,0 +1,18 @@
+{
+  "name": "quick-files",
+  "displayName": "文件快选",
+  "description": "增强版侧边栏文件浏览器：自动跟随当前对话工作区，支持右键 @ 添加/取消添加、用默认方式打开、打开文件所在位置及流畅键盘导航。",
+  "version": "1.5.4",
+  "author": {
+    "name": "爱摸鱼的喵喵",
+    "url": "https://github.com/hexin1997"
+  },
+  "homepage": "https://github.com/hexin1997/antigravity-sidebar-quick-files",
+  "repository": "https://github.com/hexin1997/antigravity-sidebar-quick-files",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开文件快选侧边栏，方便我快速浏览并 @ 工作区文件",
+    "在文件快选中定位当前项目的核心文件",
+    "浏览当前工作区并用默认程序打开文件"
+  ]
+}

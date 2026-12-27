@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="qf-back" x1="14" y1="22" x2="104" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="qf-front" x1="14" y1="42" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="48%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="qf-sheet" x1="30" y1="30" x2="88" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+    <linearGradient id="qf-badge" x1="68" y1="64" x2="112" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#1E40AF"/>
+    </linearGradient>
+    <filter id="qf-shadow" x="0" y="0" width="128" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#0F172A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <!-- Back folder body -->
+  <path d="M14 36C14 28.268 20.268 22 28 22H47.5C50.7 22 53.7 23.4 55.8 25.8L60.2 31H91C98.732 31 105 37.268 105 45V88C105 95.732 98.732 102 91 102H28C20.268 102 14 95.732 14 88V36Z" fill="url(#qf-back)"/>
+
+  <!-- Document card peeking cleanly inside folder -->
+  <rect x="24" y="34" width="71" height="48" rx="8" fill="url(#qf-sheet)"/>
+  <rect x="33" y="45" width="38" height="5" rx="2.5" fill="#93C5FD"/>
+  <rect x="33" y="55" width="26" height="4.5" rx="2.25" fill="#BFDBFE"/>
+
+  <!-- Front folder panel with subtle specular top edge -->
+  <path d="M14 57C14 50.373 19.373 45 26 45H93C99.627 45 105 50.373 105 57V88C105 95.732 98.732 102 91 102H28C20.268 102 14 95.732 14 88V57Z" fill="url(#qf-front)"/>
+  <path d="M15.5 57C15.5 51.201 20.201 46.5 26 46.5H93C98.799 46.5 103.5 51.201 103.5 57" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.6" stroke-linecap="round"/>
+
+  <!-- Subtle crisp lines on front folder -->
+  <rect x="26" y="64" width="36" height="5" rx="2.5" fill="#FFFFFF" fill-opacity="0.88"/>
+  <rect x="26" y="75" width="25" height="4.5" rx="2.25" fill="#DBEAFE" fill-opacity="0.85"/>
+  <rect x="26" y="85.5" width="30" height="4.5" rx="2.25" fill="#DBEAFE" fill-opacity="0.65"/>
+
+  <!-- Bottom-right @ circular badge -->
+  <g filter="url(#qf-shadow)">
+    <circle cx="90" cy="86" r="23" fill="url(#qf-badge)" stroke="#FFFFFF" stroke-width="4.2"/>
+  </g>
+
+  <!-- Crisp geometric vector @ symbol centered at (90, 86) -->
+  <circle cx="89.4" cy="86" r="5.3" stroke="#FFFFFF" stroke-width="2.9"/>
+  <path d="M94.7 80.7V88.2A2.9 2.9 0 0 0 100.5 88.2V86A11.1 11.1 0 1 0 96.4 94.6" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
