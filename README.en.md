@@ -19,20 +19,14 @@ A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades th
 
 <p align="center">
   <img src="docs/images/02-right-click-and-batch.png" width="100%" alt="Right-click @ menu and tri-state batch multi-select" />
-  <br />
-  <sub><b>1. Right-Click <code>@</code> Menu & Tri-State Batch Multi-Select</b> — Lightweight path references, OS default-app open, collapse-safe selection, and auto-clear after sending</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/03-workspace-and-search.png" width="100%" alt="Auto-follow workspace per chat and instant search highlight" />
-  <br />
-  <sub><b>2. Auto-Follow Workspace per Chat & Instant Search</b> — Tracks up to 2,000 chats, one-click return after temporary browsing, live highlights, and direct folder jump</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/04-dark-mode-and-install.png" width="100%" alt="Native dark and light theme and 30-second setup" />
-  <br />
-  <sub><b>3. Native Dark & Light Theme & 30-Second Setup</b> — Rich custom SVG file icons, side-pane <code>+ → Plugins → Quick Files</code> entry, and one-line install</sub>
 </p>
 
 ---

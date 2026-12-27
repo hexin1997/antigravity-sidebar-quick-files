@@ -19,20 +19,14 @@
 
 <p align="center">
   <img src="docs/images/02-right-click-and-batch.png" width="100%" alt="右键一键 @ 添加 / 取消与三态复选框批量多选" />
-  <br />
-  <sub><b>1. 右键一键 <code>@</code> 添加 / 取消 & 三态复选框批量多选</b> — 轻量路径引用、双击默认打开、折叠保留勾选、发消息后自动清空</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/03-workspace-and-search.png" width="100%" alt="多对话工作区自动跟随与实时搜索高亮" />
-  <br />
-  <sub><b>2. 多对话工作区自动跟随 & 实时搜索高亮</b> — 自动记忆 2,000 条对话映射、跨目录浏览一键返回、关键词高亮与文件夹直达</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/04-dark-mode-and-install.png" width="100%" alt="深浅色主题自适应与 30 秒上手安装" />
-  <br />
-  <sub><b>3. 深浅色主题自适应 & 30 秒上手安装</b> — 全系列独立矢量文件图标、侧边栏 <code>+ → 插件 → 文件快选</code> 入口与一键安装</sub>
 </p>
 
 ---
