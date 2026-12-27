@@ -9,50 +9,31 @@
 
 A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades the side-pane file browser with workspace auto-tracking, right-click `@` path references, auto-clearing after sending a message, tri-state checkbox multi-selection, OS default-app opening, Explorer/Finder reveal, and smooth virtual scrolling for 5,000+ entries.
 
+<p align="center">
+  <img src="docs/images/01-hero-overview.png" width="100%" alt="Quick Files (文件快选) overview: auto-follow workspace, right-click @ add/cancel with auto-clear, tri-state batch select, zero-dependency local open-source plugin" />
+</p>
+
 ---
 
 ## Screenshots
 
-<table>
-  <tr>
-    <th align="center">1. Open from Side Pane</th>
-    <th align="center">2. Right-Click <code>@</code> & Quick Actions</th>
-    <th align="center">3. Tri-State Multi-Select & Batch <code>@</code></th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/01-open-entry.png" width="240" alt="Open Quick Files from side pane + menu -> Plugins -> 文件快选" />
-      <br /><sub>Click <code>+</code> → <b>Plugins</b> → <b>Quick Files (文件快选)</b> in the side pane</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/02-context-menu.png" width="240" alt="Right-click menu showing Cancel @, Open with default app, Reveal in Explorer, and Copy full path" />
-      <br /><sub>Dynamic <code>@ Add</code> / <code>Cancel @</code> toggle, open with default app, reveal folder, copy full path, and top pill jump-to-file</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/03-multi-select.png" width="240" alt="Multi-select mode with amber partial folder checkbox, selected Python files, and batch @ pills" />
-      <br /><sub>Amber <code>−</code> partial / blue <code>✓</code> full checkboxes, collapse-safe selection, batch <code>@</code>, and auto-clear after send</sub>
-    </td>
-  </tr>
-  <tr>
-    <th align="center">4. Multi-Workspace Auto-Follow & Quick Return</th>
-    <th align="center">5. Instant Search Highlight & Folder Jump</th>
-    <th align="center">6. Native Dark Theme & Rich File Icons</th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/04-workspace-switcher.png" width="240" alt="Workspace dropdown switcher with one-click return to current conversation workspace and remove button" />
-      <br /><sub>Temporarily browse any folder and return to the active workspace in one click; hover <code>×</code> removes entries without deleting files</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/05-search-highlight.png" width="240" alt="Instant search with highlighted matches and relative subpaths" />
-      <br /><sub>Press <code>Ctrl+F</code> / <code>/</code> for live filtering with yellow highlights and subpaths; single-click a folder to jump and expand it in the tree</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/06-dark-theme-icons.png" width="240" alt="Native dark theme with custom SVG icons for Word, PPT, Excel, CSV, PDF, LaTeX, Jupyter, archives, and code" />
-      <br /><sub>Follows host light/dark theme with crisp icons for Word, PPT, Excel, CSV, PDF, LaTeX, Jupyter, data, archives, and code files</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/02-right-click-and-batch.png" width="100%" alt="Right-click @ menu and tri-state batch multi-select" />
+  <br />
+  <sub><b>1. Right-Click <code>@</code> Menu & Tri-State Batch Multi-Select</b> — Lightweight path references, OS default-app open, collapse-safe selection, and auto-clear after sending</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/03-workspace-and-search.png" width="100%" alt="Auto-follow workspace per chat and instant search highlight" />
+  <br />
+  <sub><b>2. Auto-Follow Workspace per Chat & Instant Search</b> — Tracks up to 2,000 chats, one-click return after temporary browsing, live highlights, and direct folder jump</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/04-dark-mode-and-install.png" width="100%" alt="Native dark and light theme and 30-second setup" />
+  <br />
+  <sub><b>3. Native Dark & Light Theme & 30-Second Setup</b> — Rich custom SVG file icons, side-pane <code>+ → Plugins → Quick Files</code> entry, and one-line install</sub>
+</p>
 
 ---
 

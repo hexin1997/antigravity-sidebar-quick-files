@@ -9,50 +9,31 @@
 
 专为 **Google Antigravity** 打造的零依赖 **MCP App** 侧边栏文件浏览器插件。解决原生文件面板右键功能单一的痛点，提供自动跟随对话工作区、右键一键 `@` 添加/取消、发消息后自动清空 `@` 列表、三态复选框批量多选、双击默认应用打开与虚拟滚动大目录浏览体验。
 
+<p align="center">
+  <img src="docs/images/01-hero-overview.png" width="100%" alt="文件快选 (Quick Files) 总览：自动跟随对话工作区、右键一键 @ 与发后清空、三态复选框批量多选、零依赖纯本地开源" />
+</p>
+
 ---
 
 ## 功能预览
 
-<table>
-  <tr>
-    <th align="center">1. 侧边栏一键打开</th>
-    <th align="center">2. 右键 <code>@</code> 添加 / 取消与快捷操作</th>
-    <th align="center">3. 三态复选框与批量 <code>@</code></th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/01-open-entry.png" width="240" alt="从右侧面板 + -> 插件 -> 文件快选 打开" />
-      <br /><sub>右侧面板点击 <code>+</code> → <b>插件</b> → <b>文件快选</b> 即可打开使用</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/02-context-menu.png" width="240" alt="右键动态切换取消 @ 添加、默认打开、打开位置与复制完整路径" />
-      <br /><sub>智能单按钮切换 <code>@ 添加</code> / <code>取消 @ 添加</code>，支持默认程序打开、定位所在文件夹、复制完整路径及顶部胶囊跳转</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/03-multi-select.png" width="240" alt="多选模式、琥珀色部分选中复选框与批量 @ 胶囊" />
-      <br /><sub>琥珀 <code>−</code> 部分选中 / 蓝色 <code>✓</code> 全选，折叠保留勾选，支持批量 <code>@</code> 与发消息后自动清空</sub>
-    </td>
-  </tr>
-  <tr>
-    <th align="center">4. 多工作区自动跟随与一键返回</th>
-    <th align="center">5. 实时搜索高亮与文件夹直达</th>
-    <th align="center">6. 深色主题自适应与丰富文件图标</th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/04-workspace-switcher.png" width="240" alt="工作区下拉切换、一键返回当前对话工作区与移除记录" />
-      <br /><sub>临时浏览其他目录后可一键「回到当前对话工作区」；悬停 <code>×</code> 移除记录不删本地文件，支持弹窗选目录或手动输入路径</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/05-search-highlight.png" width="240" alt="实时搜索匹配高亮与相对子路径显示" />
-      <br /><sub><code>Ctrl+F</code> / <code>/</code> 瞬时筛选、黄色关键词高亮与子路径标注；搜索态单击文件夹直接跳转并展开目录树</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/06-dark-theme-icons.png" width="240" alt="原生深色主题自适应与 Word/PPT/Excel/CSV/PDF/LaTeX/Jupyter 等独立矢量图标" />
-      <br /><sub>跟随宿主深浅色切换，内置 Word、PPT、Excel、CSV、PDF、LaTeX、Jupyter、数据、压缩包、代码等独立矢量图标</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/02-right-click-and-batch.png" width="100%" alt="右键一键 @ 添加 / 取消与三态复选框批量多选" />
+  <br />
+  <sub><b>1. 右键一键 <code>@</code> 添加 / 取消 & 三态复选框批量多选</b> — 轻量路径引用、双击默认打开、折叠保留勾选、发消息后自动清空</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/03-workspace-and-search.png" width="100%" alt="多对话工作区自动跟随与实时搜索高亮" />
+  <br />
+  <sub><b>2. 多对话工作区自动跟随 & 实时搜索高亮</b> — 自动记忆 2,000 条对话映射、跨目录浏览一键返回、关键词高亮与文件夹直达</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/04-dark-mode-and-install.png" width="100%" alt="深浅色主题自适应与 30 秒上手安装" />
+  <br />
+  <sub><b>3. 深浅色主题自适应 & 30 秒上手安装</b> — 全系列独立矢量文件图标、侧边栏 <code>+ → 插件 → 文件快选</code> 入口与一键安装</sub>
+</p>
 
 ---
 
