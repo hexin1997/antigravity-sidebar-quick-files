@@ -146,17 +146,234 @@
     return null;
   }
 
+  const I18N = {
+    zh: {
+      appTitle: '文件快选',
+      opFailed: '操作失败',
+      loading: '加载中...',
+      selectWorkspace: '选择工作区...',
+      connectingWorkspaceTitle: '正在连接工作区',
+      clickSelectWorkspaceTitle: '点击选择工作区目录',
+      hideHidden: '隐藏忽略项与隐藏文件',
+      showHidden: '显示隐藏文件与忽略目录',
+      exitMulti: '退出多选模式',
+      enterMulti: '开启多选模式',
+      collapseAll: '全部折叠',
+      openLocalFolder: '打开本地文件夹',
+      refresh: '刷新',
+      searchPlaceholder: '筛选文件...',
+      clearFilter: '清空筛选',
+      stagedAria: '已 @ 到当前对话的文件',
+      stagedClear: '清空',
+      selBarAria: '多选操作栏',
+      treeAria: '工作区文件列表',
+      pickFolderItem: '选择本地文件夹…',
+      manualPathItem: '手动输入路径…',
+      manualPathPlaceholder: '例如 E:\\我的项目',
+      confirm: '确定',
+      parentUnselected: ({ name }) => `已取消父文件夹「${name}」的选中`,
+      selectedCount: ({ count }) => `已选 ${count} 项`,
+      multiMode: '多选模式',
+      unselectAll: '取消全选',
+      selectAll: '全选',
+      cancelAt: '取消 @',
+      atAdd: '@ 添加',
+      cancel: '取消',
+      fileInOtherWs: ({ name }) => `该文件位于工作区「${name}」，请先切换目录`,
+      fileOutsideWs: '该文件不在当前工作区目录下',
+      fileNotFound: '文件不存在（可能已被移动或删除）',
+      fileHidden: '该文件已隐藏，请先开启「显示隐藏文件」',
+      dirTruncatedLocate: '所在目录已截断，暂无法直接定位',
+      stagedTitle: ({ count }) => `已 @ 到当前对话 (${count})`,
+      locateTitle: ({ path }) => `定位 ${path}`,
+      removeStagedTitle: '取消添加',
+      searchTruncated: ({ n }) => `匹配前 ${n} 项（已截断）`,
+      searchMatched: ({ n }) => `共匹配 ${n} 项`,
+      dirTruncated: ({ count, total }) => `前 ${count} 项（共 ${total} 项）`,
+      dirCount: ({ count }) => `${count} 项`,
+      noWorkspace: '未选择工作区',
+      footerSelAndStaged: ({ sel, staged }) => `已选 ${sel} · 已 @ ${staged}`,
+      footerSel: ({ sel }) => `已选 ${sel}`,
+      footerStaged: ({ staged }) => `已 @ ${staged}`,
+      connectingWorkspace: '正在连接工作区...',
+      emptyNoWsTitle: '暂未检测到当前对话的工作区目录',
+      emptyNoWsSub: '如左侧会话未按项目分组，可直接选择或输入目录并自动绑定',
+      emptyPickBtn: '选择本地文件夹',
+      emptyManualBtn: '手动输入路径',
+      loadingList: '正在读取文件列表...',
+      retry: '重试',
+      noMatches: '没有匹配的文件',
+      emptyDir: '当前目录为空',
+      readDirFailed: '读取目录失败',
+      updateCtxFailed: ({ msg }) => `更新对话上下文失败：${msg}`,
+      stagedOne: ({ name }) => `已 @ ${name} 到当前对话`,
+      stagedMany: ({ count }) => `已 @ ${count} 项到当前对话`,
+      unstagedOne: ({ name }) => `已取消 @ ${name}`,
+      unstagedMany: ({ count }) => `已取消 @ ${count} 项`,
+      clearedStaged: '已清空当前对话的 @ 附加项',
+      syncedStaged: '已同步当前对话的 @ 列表',
+      revealedOk: '已在资源管理器中定位',
+      revealFailed: ({ msg }) => `打开位置失败：${msg}`,
+      openingFile: ({ name }) => `正在打开 ${name}...`,
+      openedFile: ({ name }) => `已用默认程序打开 ${name}`,
+      openFailed: ({ msg }) => `打开失败：${msg}`,
+      copied: ({ label }) => `已复制${label}`,
+      copyFailed: ({ msg }) => `复制失败：${msg}`,
+      fullPathsLabel: ({ count }) => `${count} 条完整路径`,
+      fullPathLabel: '完整路径',
+      ctxCancelAtMany: ({ count }) => `取消 @ 添加 (${count})`,
+      ctxCancelAt: '取消 @ 添加',
+      ctxAtAddMany: ({ count }) => `@ 添加到当前对话 (${count})`,
+      ctxAtAdd: '@ 添加到当前对话',
+      ctxCopyMany: ({ count }) => `复制完整路径 (${count})`,
+      ctxCancelMulti: '取消多选',
+      ctxOpenDefault: '用默认方式打开',
+      ctxReveal: '打开文件所在位置',
+      ctxCopy: '复制完整路径',
+      removedWs: ({ name }) => `已从列表移除 ${name}`,
+      removeWsFailed: ({ msg }) => `移除失败：${msg}`,
+      unmappedHint: '当前对话未关联工作区，选择或添加目录将自动绑定',
+      backToChatWs: ({ name }) => `↩ 回到当前对话工作区 (${name})`,
+      boundWs: ({ name }) => `已将当前对话绑定至 ${name}`,
+      bindWsFailed: ({ msg }) => `绑定失败：${msg}`,
+      removeWsTitle: '从列表移除（不删除本地文件）',
+      removeWsAria: '从列表移除',
+      noRecordedWs: '暂无已记录工作区',
+      pickerUnsupported: '当前系统暂不支持系统目录弹窗，请使用「手动输入路径…」',
+      boundAndSwitched: ({ name }) => `已绑定并切换至：${name}`,
+      switchedWs: ({ name }) => `已切换工作区：${name}`,
+      pickerFailed: ({ msg }) => `打开目录选择器失败：${msg}`,
+      boundAndAdded: ({ name }) => `已绑定并添加：${name}`,
+      addedWs: ({ name }) => `已添加工作区：${name}`,
+      addWsFailed: ({ msg }) => `添加失败：${msg}`,
+      searching: '搜索中...',
+      searchFailed: ({ msg }) => `搜索失败：${msg}`,
+      refreshed: '已刷新',
+      connectFailed: ({ msg }) => `连接宿主失败：${msg}`,
+    },
+    en: {
+      appTitle: 'Quick Files',
+      opFailed: 'Operation failed',
+      loading: 'Loading...',
+      selectWorkspace: 'Select workspace...',
+      connectingWorkspaceTitle: 'Connecting to workspace',
+      clickSelectWorkspaceTitle: 'Click to select a workspace',
+      hideHidden: 'Hide ignored and hidden files',
+      showHidden: 'Show hidden and ignored files',
+      exitMulti: 'Exit multi-select',
+      enterMulti: 'Enable multi-select',
+      collapseAll: 'Collapse all',
+      openLocalFolder: 'Open local folder',
+      refresh: 'Refresh',
+      searchPlaceholder: 'Filter files...',
+      clearFilter: 'Clear filter',
+      stagedAria: 'Files staged for @ in this chat',
+      stagedClear: 'Clear',
+      selBarAria: 'Multi-select actions',
+      treeAria: 'Workspace files',
+      pickFolderItem: 'Select local folder…',
+      manualPathItem: 'Enter path manually…',
+      manualPathPlaceholder: 'e.g. D:\\Projects\\MyApp',
+      confirm: 'OK',
+      parentUnselected: ({ name }) => `Unselected parent folder "${name}"`,
+      selectedCount: ({ count }) => `${count} selected`,
+      multiMode: 'Multi-select',
+      unselectAll: 'None',
+      selectAll: 'All',
+      cancelAt: 'Unstage',
+      atAdd: '@ Add',
+      cancel: 'Cancel',
+      fileInOtherWs: ({ name }) => `Located in "${name}". Switch workspace first.`,
+      fileOutsideWs: 'File is outside the current workspace',
+      fileNotFound: 'File not found (moved or deleted)',
+      fileHidden: 'Hidden file — enable "Show hidden files" first',
+      dirTruncatedLocate: 'Directory is truncated; cannot locate directly',
+      stagedTitle: ({ count }) => `Staged for @ (${count})`,
+      locateTitle: ({ path }) => `Locate ${path}`,
+      removeStagedTitle: 'Remove',
+      searchTruncated: ({ n }) => `Top ${n} matches (truncated)`,
+      searchMatched: ({ n }) => (n === 1 ? '1 match' : `${n} matches`),
+      dirTruncated: ({ count, total }) => `First ${count} of ${total} items`,
+      dirCount: ({ count }) => (count === 1 ? '1 item' : `${count} items`),
+      noWorkspace: 'No workspace',
+      footerSelAndStaged: ({ sel, staged }) => `${sel} sel · ${staged} @`,
+      footerSel: ({ sel }) => `${sel} selected`,
+      footerStaged: ({ staged }) => `${staged} @`,
+      connectingWorkspace: 'Connecting to workspace...',
+      emptyNoWsTitle: 'No workspace detected for this chat',
+      emptyNoWsSub: 'For ungrouped chats, choose or enter a folder below to bind it.',
+      emptyPickBtn: 'Select Folder',
+      emptyManualBtn: 'Enter Path',
+      loadingList: 'Loading files...',
+      retry: 'Retry',
+      noMatches: 'No matching files',
+      emptyDir: 'Folder is empty',
+      readDirFailed: 'Failed to read directory',
+      updateCtxFailed: ({ msg }) => `Failed to update context: ${msg}`,
+      stagedOne: ({ name }) => `Added @${name} to chat`,
+      stagedMany: ({ count }) => `Added ${count} items to chat`,
+      unstagedOne: ({ name }) => `Removed @${name}`,
+      unstagedMany: ({ count }) => `Removed ${count} items`,
+      clearedStaged: 'Cleared @ items for this chat',
+      syncedStaged: 'Synced @ items for this chat',
+      revealedOk: 'Revealed in file manager',
+      revealFailed: ({ msg }) => `Reveal failed: ${msg}`,
+      openingFile: ({ name }) => `Opening ${name}...`,
+      openedFile: ({ name }) => `Opened ${name}`,
+      openFailed: ({ msg }) => `Open failed: ${msg}`,
+      copied: ({ label }) => `Copied ${label}`,
+      copyFailed: ({ msg }) => `Copy failed: ${msg}`,
+      fullPathsLabel: ({ count }) => `${count} paths`,
+      fullPathLabel: 'full path',
+      ctxCancelAtMany: ({ count }) => `Cancel @ (${count})`,
+      ctxCancelAt: 'Cancel @',
+      ctxAtAddMany: ({ count }) => `@ Add to chat (${count})`,
+      ctxAtAdd: '@ Add to chat',
+      ctxCopyMany: ({ count }) => `Copy full paths (${count})`,
+      ctxCancelMulti: 'Exit multi-select',
+      ctxOpenDefault: 'Open with default app',
+      ctxReveal: 'Show in folder',
+      ctxCopy: 'Copy full path',
+      removedWs: ({ name }) => `Removed ${name} from list`,
+      removeWsFailed: ({ msg }) => `Remove failed: ${msg}`,
+      unmappedHint: 'No workspace bound yet — picking a folder binds it to this chat.',
+      backToChatWs: ({ name }) => `↩ Back to chat workspace (${name})`,
+      boundWs: ({ name }) => `Bound chat to ${name}`,
+      bindWsFailed: ({ msg }) => `Bind failed: ${msg}`,
+      removeWsTitle: 'Remove from list (keeps local files)',
+      removeWsAria: 'Remove from list',
+      noRecordedWs: 'No saved workspaces',
+      pickerUnsupported: 'Folder picker unsupported on this OS; use "Enter path manually…"',
+      boundAndSwitched: ({ name }) => `Bound & switched to ${name}`,
+      switchedWs: ({ name }) => `Switched to ${name}`,
+      pickerFailed: ({ msg }) => `Folder picker failed: ${msg}`,
+      boundAndAdded: ({ name }) => `Bound & added ${name}`,
+      addedWs: ({ name }) => `Added workspace ${name}`,
+      addWsFailed: ({ msg }) => `Add failed: ${msg}`,
+      searching: 'Searching...',
+      searchFailed: ({ msg }) => `Search failed: ${msg}`,
+      refreshed: 'Refreshed',
+      connectFailed: ({ msg }) => `Failed to connect to host: ${msg}`,
+    },
+  };
+
+  function detectLang(locale) {
+    const raw = String(locale || (typeof navigator !== 'undefined' ? navigator.language : '') || 'en').toLowerCase();
+    return raw.startsWith('zh') ? 'zh' : 'en';
+  }
+
   function errorFromToolResult(result, fallback) {
     if (result && Array.isArray(result.content)) {
       const msg = result.content.map((c) => c?.text || '').filter(Boolean).join('\n').trim();
       if (msg) return msg;
     }
-    return fallback || '操作失败';
+    return fallback || t('opFailed');
   }
 
-  const app = new McpAppClient({ name: '文件快选', version: '1.5.6' }, {});
+  const app = new McpAppClient({ name: 'Quick Files', version: '1.6.0' }, {});
 
   const state = {
+    lang: detectLang(),
     theme: 'light',
     hostCaps: {},
     workspaceRoot: null,
@@ -300,6 +517,33 @@
     }, 950);
   }
 
+  function t(key, vars) {
+    const dict = I18N[state.lang] || I18N.en;
+    const entry = dict[key] ?? I18N.en[key] ?? key;
+    return typeof entry === 'function' ? entry(vars || {}) : entry;
+  }
+
+  function applyStaticLocale() {
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('appTitle');
+    dom.btnCollapseAll.title = t('collapseAll');
+    dom.btnOpenFolder.title = t('openLocalFolder');
+    dom.btnRefresh.title = t('refresh');
+    dom.searchInput.placeholder = t('searchPlaceholder');
+    dom.searchClear.title = t('clearFilter');
+    dom.stagedTray.setAttribute('aria-label', t('stagedAria'));
+    dom.stagedClearBtn.textContent = t('stagedClear');
+    dom.selectionBar.setAttribute('aria-label', t('selBarAria'));
+    dom.selCancelBtn.textContent = t('cancel');
+    dom.tree.setAttribute('aria-label', t('treeAria'));
+    const pickLbl = dom.wsPickBtn.querySelector('.ctx-item-label');
+    if (pickLbl) pickLbl.textContent = t('pickFolderItem');
+    const manLbl = dom.wsManualToggle.querySelector('.ctx-item-label');
+    if (manLbl) manLbl.textContent = t('manualPathItem');
+    dom.wsAddInput.placeholder = t('manualPathPlaceholder');
+    dom.wsAddConfirm.textContent = t('confirm');
+  }
+
   function applyContext(ctx) {
     if (!ctx) return;
     if (ctx.theme === 'dark' || ctx.theme === 'light') {
@@ -308,6 +552,19 @@
     }
     if (ctx.styles && ctx.styles.variables) {
       applyHostStyleVariables(ctx.styles.variables);
+    }
+    if (typeof ctx.locale === 'string' && ctx.locale.trim()) {
+      const nextLang = detectLang(ctx.locale);
+      if (nextLang !== state.lang) {
+        state.lang = nextLang;
+        applyStaticLocale();
+        renderHeader();
+        renderStagedTray();
+        renderSelectionBar();
+        renderTree();
+        renderFooter();
+        if (dom.wsMenu.classList.contains('open')) renderWsMenu();
+      }
     }
   }
 
@@ -374,8 +631,8 @@
 
   function renderHeader() {
     if (!state.workspaceRoot) {
-      dom.wsName.textContent = state.bootstrapping ? '加载中...' : '选择工作区...';
-      dom.wsTrigger.title = state.bootstrapping ? '正在连接工作区' : '点击选择工作区目录';
+      dom.wsName.textContent = state.bootstrapping ? t('loading') : t('selectWorkspace');
+      dom.wsTrigger.title = state.bootstrapping ? t('connectingWorkspaceTitle') : t('clickSelectWorkspaceTitle');
     } else {
       const wsKey = toPathKeyClient(state.workspaceRoot);
       const ws = state.workspaces.find((w) => w.path && toPathKeyClient(w.path) === wsKey);
@@ -384,9 +641,9 @@
       dom.wsTrigger.title = state.workspaceRoot;
     }
     dom.btnHidden.classList.toggle('active', state.showHidden);
-    dom.btnHidden.title = state.showHidden ? '隐藏忽略项与隐藏文件' : '显示隐藏文件与忽略目录';
+    dom.btnHidden.title = state.showHidden ? t('hideHidden') : t('showHidden');
     dom.btnMultiSelect.classList.toggle('active', state.multiSelectMode);
-    dom.btnMultiSelect.title = state.multiSelectMode ? '退出多选模式' : '开启多选模式';
+    dom.btnMultiSelect.title = state.multiSelectMode ? t('exitMulti') : t('enterMulti');
   }
 
   function getVisibleSelectableRows() {
@@ -578,7 +835,7 @@
         state.anchorKey = remaining.length > 0 ? remaining[remaining.length - 1] : null;
       }
       if (ancEntry?.name) {
-        showToast(`已取消父文件夹「${ancEntry.name}」的选中`, 2000);
+        showToast(t('parentUnselected', { name: ancEntry.name }), 2000);
       }
       return;
     }
@@ -723,8 +980,8 @@
     dom.selectionBar.classList.toggle('visible', active);
     if (!active) return;
     const selCount = state.selected.size;
-    dom.selBarCount.textContent = selCount > 0 ? `已选 ${selCount} 项` : '多选模式';
-    dom.selAllBtn.textContent = isAllVisibleLeafsSelected() ? '取消全选' : '全选';
+    dom.selBarCount.textContent = selCount > 0 ? t('selectedCount', { count: selCount }) : t('multiMode');
+    dom.selAllBtn.textContent = isAllVisibleLeafsSelected() ? t('unselectAll') : t('selectAll');
     let allSelectedStaged = selCount > 0;
     if (allSelectedStaged) {
       for (const k of state.selected.keys()) {
@@ -736,10 +993,10 @@
     }
     dom.selAtBtn.disabled = selCount === 0;
     if (selCount > 0 && allSelectedStaged) {
-      dom.selAtBtn.textContent = '取消 @';
+      dom.selAtBtn.textContent = t('cancelAt');
       dom.selAtBtn.className = 'sel-bar-btn danger';
     } else {
-      dom.selAtBtn.textContent = '@ 添加';
+      dom.selAtBtn.textContent = t('atAdd');
       dom.selAtBtn.className = 'sel-bar-btn primary';
     }
   }
@@ -768,8 +1025,8 @@
       });
       showToast(
         ownerWs
-          ? `该文件位于工作区「${ownerWs.name}」，请先切换目录`
-          : '该文件不在当前工作区目录下',
+          ? t('fileInOtherWs', { name: ownerWs.name })
+          : t('fileOutsideWs'),
         2400,
       );
       return;
@@ -869,13 +1126,13 @@
         relParts.some((seg) => seg.startsWith('.') || IGNORED_DIR_NAMES.has(seg.toLowerCase()));
       const directParentKey = ancestors.length > 0 ? ancestors[ancestors.length - 1].key : wsLower;
       if (targetNotFound) {
-        showToast('文件不存在（可能已被移动或删除）', 2400);
+        showToast(t('fileNotFound'), 2400);
       } else if (!state.showHidden && looksHiddenOrIgnored) {
-        showToast('该文件已隐藏，请先开启「显示隐藏文件」', 2600);
+        showToast(t('fileHidden'), 2600);
       } else if (state.dirTotals.get(directParentKey)?.truncated) {
-        showToast('所在目录已截断，暂无法直接定位', 2600);
+        showToast(t('dirTruncatedLocate'), 2600);
       } else {
-        showToast('文件不存在（可能已被移动或删除）', 2400);
+        showToast(t('fileNotFound'), 2400);
       }
       return;
     }
@@ -949,7 +1206,7 @@
   }
 
   function renderStagedTray() {
-    const sig = [...state.staged.keys()].join('|');
+    const sig = `${state.lang}|${[...state.staged.keys()].join('|')}`;
     if (sig === state.lastStagedSig) return;
     state.lastStagedSig = sig;
     const count = state.staged.size;
@@ -958,7 +1215,7 @@
       dom.stagedPills.innerHTML = '';
       return;
     }
-    dom.stagedTitle.textContent = `已 @ 到当前对话 (${count})`;
+    dom.stagedTitle.textContent = t('stagedTitle', { count });
     const frag = document.createDocumentFragment();
     for (const [key, entry] of state.staged.entries()) {
       const pill = document.createElement('span');
@@ -968,7 +1225,7 @@
       const label = document.createElement('span');
       label.className = 'staged-pill-label';
       label.textContent = `@${entry.name}`;
-      label.title = `定位 ${entry.relPath || entry.absPath}`;
+      label.title = t('locateTitle', { path: entry.relPath || entry.absPath });
       label.addEventListener('click', (e) => {
         e.stopPropagation();
         locateEntryInTree(entry);
@@ -979,7 +1236,7 @@
       x.type = 'button';
       x.className = 'staged-pill-x';
       x.textContent = '×';
-      x.title = '取消添加';
+      x.title = t('removeStagedTitle');
       x.addEventListener('click', (e) => {
         e.stopPropagation();
         unstageEntries([entry]);
@@ -1042,30 +1299,30 @@
   function renderFooter() {
     if (state.searchQuery.trim()) {
       const n = state.searchResults ? state.searchResults.length : 0;
-      dom.footerLeft.textContent = state.searchTruncated ? `匹配前 ${n} 项（已截断）` : `共匹配 ${n} 项`;
+      dom.footerLeft.textContent = state.searchTruncated ? t('searchTruncated', { n }) : t('searchMatched', { n });
     } else if (state.workspaceRoot) {
       const rootKey = toPathKeyClient(state.workspaceRoot);
       const rootList = state.dirEntries.get(rootKey);
       const count = Array.isArray(rootList) ? rootList.length : 0;
       const meta = state.dirTotals.get(rootKey);
       if (meta && meta.truncated && meta.totalCount > count) {
-        dom.footerLeft.textContent = `前 ${count} 项（共 ${meta.totalCount} 项）`;
+        dom.footerLeft.textContent = t('dirTruncated', { count, total: meta.totalCount });
       } else {
-        dom.footerLeft.textContent = `${count} 项`;
+        dom.footerLeft.textContent = t('dirCount', { count });
       }
     } else {
-      dom.footerLeft.textContent = '未选择工作区';
+      dom.footerLeft.textContent = t('noWorkspace');
     }
     const selCount = state.selected.size;
     const stagedCount = state.staged.size;
     if (selCount > 1 && stagedCount > 0) {
-      dom.footerRight.textContent = `已选 ${selCount} · 已 @ ${stagedCount}`;
+      dom.footerRight.textContent = t('footerSelAndStaged', { sel: selCount, staged: stagedCount });
     } else if (selCount > 1) {
-      dom.footerRight.textContent = `已选 ${selCount}`;
+      dom.footerRight.textContent = t('footerSel', { sel: selCount });
     } else if (stagedCount > 0) {
-      dom.footerRight.textContent = `已 @ ${stagedCount}`;
+      dom.footerRight.textContent = t('footerStaged', { staged: stagedCount });
     } else if (selCount === 1) {
-      dom.footerRight.textContent = '已选 1';
+      dom.footerRight.textContent = t('footerSel', { sel: 1 });
     } else {
       dom.footerRight.textContent = '';
     }
@@ -1080,7 +1337,7 @@
       el.style.paddingLeft = `${8 + vDepth * 14 + 18}px`;
       el.style.color = 'var(--qf-fg-3)';
       el.style.fontSize = '11.5px';
-      el.textContent = '加载中...';
+      el.textContent = t('loading');
       return el;
     }
     if (row.kind === 'error') {
@@ -1267,7 +1524,7 @@
       state.renderedRange = { start: -1, end: -1, rowsRef: null };
       dom.tree.innerHTML = '';
       if (state.bootstrapping) {
-        dom.tree.innerHTML = '<div class="state-box">正在连接工作区...</div>';
+        dom.tree.innerHTML = `<div class="state-box">${esc(t('connectingWorkspace'))}</div>`;
         renderSelectionBar();
         renderFooter();
         return;
@@ -1277,24 +1534,24 @@
       const title = document.createElement('div');
       title.style.fontWeight = '500';
       title.style.color = 'var(--qf-fg-2)';
-      title.textContent = '暂未检测到当前对话的工作区目录';
+      title.textContent = t('emptyNoWsTitle');
       box.appendChild(title);
       const sub = document.createElement('div');
       sub.style.cssText = 'font-size:11.5px;color:var(--qf-fg-3);line-height:1.45;max-width:240px;';
-      sub.textContent = '如左侧会话未按项目分组，可直接选择或输入目录并自动绑定';
+      sub.textContent = t('emptyNoWsSub');
       box.appendChild(sub);
       const btnRow = document.createElement('div');
       btnRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'state-btn primary';
-      btn.textContent = '选择本地文件夹';
+      btn.textContent = t('emptyPickBtn');
       btn.onclick = () => triggerFolderPicker();
       btnRow.appendChild(btn);
       const manualBtn = document.createElement('button');
       manualBtn.type = 'button';
       manualBtn.className = 'state-btn';
-      manualBtn.textContent = '手动输入路径';
+      manualBtn.textContent = t('emptyManualBtn');
       manualBtn.onclick = (e) => {
         e.stopPropagation();
         closeContextMenu();
@@ -1317,7 +1574,7 @@
       dom.tree.classList.toggle('multi-active', isMultiVisualActive());
       state.viewportEl = null;
       state.renderedRange = { start: -1, end: -1, rowsRef: null };
-      dom.tree.innerHTML = '<div class="state-box">正在读取文件列表...</div>';
+      dom.tree.innerHTML = `<div class="state-box">${esc(t('loadingList'))}</div>`;
       renderSelectionBar();
       renderFooter();
       return;
@@ -1340,7 +1597,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'state-btn';
-      btn.textContent = '重试';
+      btn.textContent = t('retry');
       btn.onclick = () => loadWorkspace(state.workspaceRoot, { forceRefresh: true });
       box.appendChild(btn);
       dom.tree.appendChild(box);
@@ -1356,7 +1613,7 @@
     if (rows.length === 0) {
       state.viewportEl = null;
       state.renderedRange = { start: -1, end: -1, rowsRef: null };
-      dom.tree.innerHTML = `<div class="state-box">${state.searchQuery.trim() ? '没有匹配的文件' : '当前目录为空'}</div>`;
+      dom.tree.innerHTML = `<div class="state-box">${esc(state.searchQuery.trim() ? t('noMatches') : t('emptyDir'))}</div>`;
       renderSelectionBar();
       renderFooter();
       return;
@@ -1414,7 +1671,7 @@
       }
     }
     dom.btnMultiSelect.classList.toggle('active', state.multiSelectMode);
-    dom.btnMultiSelect.title = state.multiSelectMode ? '退出多选模式' : '开启多选模式';
+    dom.btnMultiSelect.title = state.multiSelectMode ? t('exitMulti') : t('enterMulti');
     renderSelectionBar();
     renderStagedTray();
     renderFooter();
@@ -1692,8 +1949,8 @@
     } catch (err) {
       if (wsSeq !== state.workspaceSeq) return { ok: false, notFound: false };
       if (state.dirSeq.get(dirKey) !== nextSeq) return { ok: false, notFound: false };
-      const msg = err?.message || '读取目录失败';
-      if (dirKey !== rootKey && /不存在|已被删除|ENOENT/i.test(msg)) {
+      const msg = err?.message || t('readDirFailed');
+      if (dirKey !== rootKey && /不存在|已被删除|ENOENT|does not exist|not found|deleted/i.test(msg)) {
         state.expanded.delete(dirKey);
         state.dirEntries.delete(dirKey);
         state.dirTotals.delete(dirKey);
@@ -1980,7 +2237,7 @@
       return true;
     } catch (err) {
       if (seq === state.modelContextSeq) {
-        showToast(`更新对话上下文失败：${err?.message || err}`, 2600);
+        showToast(t('updateCtxFailed', { msg: err?.message || err }), 2600);
       }
       return false;
     }
@@ -1999,8 +2256,8 @@
     if (ok) {
       showToast(
         valid.length === 1
-          ? `已 @ ${valid[0].name} 到当前对话`
-          : `已 @ ${valid.length} 项到当前对话`,
+          ? t('stagedOne', { name: valid[0].name })
+          : t('stagedMany', { count: valid.length }),
       );
     }
   }
@@ -2016,9 +2273,9 @@
     // Always sync even when local map did not have the entry (clears stale pills after iframe reload)
     const ok = await syncModelContext();
     if (ok) {
-      if (removed === 1) showToast(`已取消 @ ${valid[0]?.name || ''}`);
-      else if (removed > 1) showToast(`已取消 @ ${removed} 项`);
-      else showToast(state.staged.size === 0 ? '已清空当前对话的 @ 附加项' : '已同步当前对话的 @ 列表');
+      if (removed === 1) showToast(t('unstagedOne', { name: valid[0]?.name || '' }));
+      else if (removed > 1) showToast(t('unstagedMany', { count: removed }));
+      else showToast(state.staged.size === 0 ? t('clearedStaged') : t('syncedStaged'));
     }
   }
 
@@ -2026,7 +2283,7 @@
     state.staged.clear();
     state.stagedAtByKey.clear();
     syncRowStates();
-    const ok = await syncModelContext('已清空当前对话的 @ 附加项');
+    const ok = await syncModelContext(t('clearedStaged'));
     if (!ok) syncRowStates();
   }
 
@@ -2037,9 +2294,9 @@
         workspaceRoot: state.workspaceRoot,
         targetPath: entry.absPath,
       });
-      showToast('已在资源管理器中定位');
+      showToast(t('revealedOk'));
     } catch (err) {
-      showToast(`打开位置失败：${err?.message || err}`, 2600);
+      showToast(t('revealFailed', { msg: err?.message || err }), 2600);
     }
   }
 
@@ -2096,32 +2353,32 @@
         if (now - ts >= 5000) state.openingFileAt.delete(k);
       }
     }
-    showToast(`正在打开 ${entry.name}...`, 1400);
+    showToast(t('openingFile', { name: entry.name }), 1400);
     try {
       await callTool('qf_open_default', {
         workspaceRoot: state.workspaceRoot,
         targetPath: entry.absPath,
       });
-      showToast(`已用默认程序打开 ${entry.name}`, 1800);
+      showToast(t('openedFile', { name: entry.name }), 1800);
     } catch (err) {
       state.openingFileAt.delete(entry.pathKey);
-      showToast(`打开失败：${err?.message || err}`, 2600);
+      showToast(t('openFailed', { msg: err?.message || err }), 2600);
     }
   }
 
   async function copyText(text, label) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`已复制${label}`);
+      showToast(t('copied', { label }));
       return;
     } catch {
       // fallback to server PowerShell UTF-8 Set-Clipboard
     }
     try {
       await callTool('qf_copy_text', { text });
-      showToast(`已复制${label}`);
+      showToast(t('copied', { label }));
     } catch (err) {
-      showToast(`复制失败：${err?.message || err}`, 2400);
+      showToast(t('copyFailed', { msg: err?.message || err }), 2400);
     }
   }
 
@@ -2130,7 +2387,7 @@
     if (valid.length === 0) return;
     await copyText(
       valid.map((e) => e.absPath).join('\n'),
-      valid.length > 1 ? `${valid.length} 条完整路径` : '完整路径',
+      valid.length > 1 ? t('fullPathsLabel', { count: valid.length }) : t('fullPathLabel'),
     );
   }
 
@@ -2191,14 +2448,14 @@
     // Single dynamic toggle: right-clicking an already-added item shows Cancel @ instead of duplicating buttons
     if (allStaged) {
       addItem({
-        label: isMulti ? `取消 @ 添加 (${entries.length})` : '取消 @ 添加',
+        label: isMulti ? t('ctxCancelAtMany', { count: entries.length }) : t('ctxCancelAt'),
         iconSvg: svgRemove,
         cls: 'danger-hover',
         onClick: () => unstageEntries(entries),
       });
     } else {
       addItem({
-        label: isMulti ? `@ 添加到当前对话 (${entries.length})` : '@ 添加到当前对话',
+        label: isMulti ? t('ctxAtAddMany', { count: entries.length }) : t('ctxAtAdd'),
         iconSvg: svgAt,
         cls: 'primary-item',
         onClick: () => stageEntries(entries),
@@ -2209,7 +2466,7 @@
 
     if (isMulti) {
       addItem({
-        label: `复制完整路径 (${entries.length})`,
+        label: t('ctxCopyMany', { count: entries.length }),
         iconSvg: svgCopy,
         onClick: () => copyFullPaths(entries),
       });
@@ -2217,19 +2474,19 @@
       addSep();
 
       addItem({
-        label: '取消多选',
+        label: t('ctxCancelMulti'),
         iconSvg: svgRemove,
         onClick: () => clearSelection({ exitMultiMode: true }),
       });
     } else {
       addItem({
-        label: '用默认方式打开',
+        label: t('ctxOpenDefault'),
         iconSvg: svgOpenDefault,
         onClick: () => openWithDefault(primary),
       });
 
       addItem({
-        label: '打开文件所在位置',
+        label: t('ctxReveal'),
         iconSvg: svgFolder,
         onClick: () => revealEntry(primary),
       });
@@ -2237,7 +2494,7 @@
       addSep();
 
       addItem({
-        label: '复制完整路径',
+        label: t('ctxCopy'),
         iconSvg: svgCopy,
         onClick: () => copyFullPaths([primary]),
       });
@@ -2314,13 +2571,13 @@
       } else if (dom.wsMenu.classList.contains('open')) {
         renderWsMenu();
       }
-      showToast(`已从列表移除 ${ws.name}`);
+      showToast(t('removedWs', { name: ws.name }));
     } catch (err) {
       if (mySeq === state.wsMutateSeq) {
         state.workspaces = prevWorkspaces;
         state.lastHostWorkspaceKey = prevLastHostKey;
         if (dom.wsMenu.classList.contains('open')) renderWsMenu();
-        showToast(`移除失败：${err?.message || err}`, 2400);
+        showToast(t('removeWsFailed', { msg: err?.message || err }), 2400);
       }
     }
   }
@@ -2330,7 +2587,7 @@
     if (state.currentConversationId && !state.conversationMapped) {
       const hint = document.createElement('div');
       hint.style.cssText = 'padding:6px 8px;margin-bottom:4px;border-radius:6px;background:var(--qf-bg-info);color:var(--qf-fg-info);font-size:11px;line-height:1.4;';
-      hint.textContent = '当前对话未关联工作区，选择或添加目录将自动绑定';
+      hint.textContent = t('unmappedHint');
       dom.wsMenuList.appendChild(hint);
     }
     if (
@@ -2347,7 +2604,7 @@
         backBtn.style.marginBottom = '3px';
         const lb = document.createElement('span');
         lb.className = 'ctx-item-label';
-        lb.textContent = `↩ 回到当前对话工作区 (${hostWs.name})`;
+        lb.textContent = t('backToChatWs', { name: hostWs.name });
         backBtn.appendChild(lb);
         backBtn.addEventListener('click', () => {
           closeWsMenu();
@@ -2397,11 +2654,11 @@
                 clearSearch: true,
                 preloadedRootListing: res.rootListing || null,
               });
-              showToast(`已将当前对话绑定至 ${ws.name}`);
+              showToast(t('boundWs', { name: ws.name }));
               return;
             }
           } catch (err) {
-            showToast(`绑定失败：${err?.message || err}`, 2400);
+            showToast(t('bindWsFailed', { msg: err?.message || err }), 2400);
           }
         }
         state.manualPinned = !isHostWs;
@@ -2416,8 +2673,8 @@
       delBtn.type = 'button';
       delBtn.className = 'ws-opt-del';
       delBtn.textContent = '×';
-      delBtn.title = '从列表移除（不删除本地文件）';
-      delBtn.setAttribute('aria-label', '从列表移除');
+      delBtn.title = t('removeWsTitle');
+      delBtn.setAttribute('aria-label', t('removeWsAria'));
       delBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         removeWorkspaceFromList(ws);
@@ -2432,7 +2689,7 @@
       empty.style.padding = '8px';
       empty.style.fontSize = '11.5px';
       empty.style.color = 'var(--qf-fg-3)';
-      empty.textContent = '暂无已记录工作区';
+      empty.textContent = t('noRecordedWs');
       dom.wsMenuList.appendChild(empty);
     }
   }
@@ -2462,9 +2719,10 @@
         ...extractHostContextHints(),
         initialPath: state.workspaceRoot || '',
         showHidden: state.showHidden,
+        locale: state.lang,
       });
       if (res.unsupported) {
-        showToast('当前系统暂不支持系统目录弹窗，请使用「手动输入路径…」', 2800);
+        showToast(t('pickerUnsupported'), 2800);
         return;
       }
       if (!res.cancelled && res.path) {
@@ -2485,10 +2743,10 @@
           clearSearch: true,
           preloadedRootListing: res.rootListing || null,
         });
-        showToast(res.boundConversation ? `已绑定并切换至：${res.workspace?.name || res.path}` : `已切换工作区：${res.workspace?.name || res.path}`);
+        showToast(res.boundConversation ? t('boundAndSwitched', { name: res.workspace?.name || res.path }) : t('switchedWs', { name: res.workspace?.name || res.path }));
       }
     } catch (err) {
-      showToast(`打开目录选择器失败：${err?.message || err}`, 2600);
+      showToast(t('pickerFailed', { msg: err?.message || err }), 2600);
     }
   }
 
@@ -2522,10 +2780,10 @@
           clearSearch: true,
           preloadedRootListing: res.rootListing || null,
         });
-        showToast(res.boundConversation ? `已绑定并添加：${res.workspace.name}` : `已添加工作区：${res.workspace.name}`);
+        showToast(res.boundConversation ? t('boundAndAdded', { name: res.workspace.name }) : t('addedWs', { name: res.workspace.name }));
       }
     } catch (err) {
-      showToast(`添加失败：${err?.message || err}`, 2600);
+      showToast(t('addWsFailed', { msg: err?.message || err }), 2600);
     } finally {
       dom.wsAddConfirm.disabled = false;
     }
@@ -2545,7 +2803,7 @@
     }
     if (!state.workspaceRoot) return;
     if (!quiet) {
-      dom.footerLeft.textContent = '搜索中...';
+      dom.footerLeft.textContent = t('searching');
     }
     try {
       const data = await callTool('qf_search_files', {
@@ -2560,7 +2818,7 @@
       renderTree({ resetScroll: true });
     } catch (err) {
       if (mySeq !== state.searchSeq || wsSeq !== state.workspaceSeq) return;
-      showToast(`搜索失败：${err?.message || err}`, 2400);
+      showToast(t('searchFailed', { msg: err?.message || err }), 2400);
     }
   }
 
@@ -2763,6 +3021,13 @@
     if (state.multiSelectMode) {
       clearSelection({ exitMultiMode: true });
     } else {
+      if (state.selected.size === 1) {
+        const onlyEntry = state.selected.values().next().value;
+        if (onlyEntry && onlyEntry.isDir) {
+          state.selected.clear();
+          state.anchorKey = null;
+        }
+      }
       state.multiSelectMode = true;
       syncRowStates();
     }
@@ -2804,7 +3069,7 @@
       return;
     }
     await refreshAllExpanded({ quiet: false });
-    showToast('已刷新');
+    showToast(t('refreshed'));
   });
   dom.btnHidden.addEventListener('click', () => {
     state.showHidden = !state.showHidden;
@@ -3327,15 +3592,19 @@
   }, 250);
 
   async function init() {
+    applyStaticLocale();
+    renderHeader();
     try {
       await app.connect();
       state.hostCaps = app.getHostCapabilities() || {};
       applyContext(app.getHostContext());
+      applyStaticLocale();
+      renderHeader();
       renderTree();
       if (isPaneLayoutVisible()) state.paneSeenVisibleOnce = true;
     } catch (err) {
       state.bootstrapping = false;
-      dom.tree.innerHTML = `<div class="state-box">连接宿主失败：${esc(err?.message || err)}</div>`;
+      dom.tree.innerHTML = `<div class="state-box">${esc(t('connectFailed', { msg: err?.message || err }))}</div>`;
       return;
     }
 

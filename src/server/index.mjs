@@ -19,7 +19,7 @@ import {
 } from './workspace.mjs';
 
 const APP_URI = 'ui://quick-files/app.html';
-const SERVER_INFO = { name: 'quick-files', version: '1.5.6' };
+const SERVER_INFO = { name: 'quick-files', version: '1.6.0' };
 
 function parseCliArgs(argv) {
   let pluginRoot = process.env.PLUGIN_ROOT?.trim() || '';
@@ -167,26 +167,26 @@ function extractMetaHints(params, args) {
 const TOOL_DEFINITIONS = [
   {
     name: 'open_quick_files',
-    title: '文件快选',
-    description: '打开「文件快选」侧边栏面板，自动跟随当前对话工作区，支持右键 @ 添加/取消添加、用默认方式打开及打开所在位置。',
+    title: 'Quick Files',
+    description: 'Open the Quick Files sidebar panel. Auto-follows the active chat workspace and supports right-click @ path mentions, default-app opening, and reveal in file manager.',
     inputSchema: {
       type: 'object',
       properties: {
-        workspacePath: { type: 'string', description: '可选：指定要打开的工作区目录路径' },
+        workspacePath: { type: 'string', description: 'Optional: workspace directory path to open' },
       },
       additionalProperties: false,
     },
     _meta: {
       ui: { resourceUri: APP_URI },
       'com.google.antigravity/ui': {
-        entrypoints: [{ type: 'aux_pane', title: '文件快选' }],
+        entrypoints: [{ type: 'aux_pane', title: 'Quick Files' }],
       },
     },
   },
   {
     name: 'qf_get_context',
-    title: '获取文件快选工作区上下文',
-    description: '返回当前可用工作区列表、激活工作区及来源时间戳（仅 UI 调用）。',
+    title: 'Get Quick Files workspace context',
+    description: 'Return available workspaces, the active workspace, and sync timestamps (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -211,8 +211,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_list_dir',
-    title: '列出目录内容',
-    description: '实时列出指定工作区目录中的文件与子目录（仅 UI 调用）。',
+    title: 'List directory contents',
+    description: 'List files and subdirectories within the authorized workspace root (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -227,8 +227,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_search_files',
-    title: '搜索工作区文件',
-    description: '在指定工作区中安全搜索文件与文件夹（仅 UI 调用）。',
+    title: 'Search workspace files',
+    description: 'Safely search files and folders within the specified workspace root (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -244,8 +244,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_reveal_in_explorer',
-    title: '打开文件所在位置',
-    description: '在系统文件管理器中定位并选中指定文件（仅 UI 调用）。',
+    title: 'Reveal in file manager',
+    description: 'Reveal and select the target file or folder in the native file manager (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -259,8 +259,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_open_default',
-    title: '用默认方式打开文件',
-    description: '使用系统默认关联程序打开指定文件（无关联程序时弹出打开方式对话框，仅 UI 调用）。',
+    title: 'Open with default application',
+    description: 'Open the target file with the OS default application (triggers Open With dialog when unassociated on Windows; UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -274,12 +274,13 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_open_folder_picker',
-    title: '选择本地文件夹',
-    description: '弹出系统文件夹选择对话框（仅 UI 调用）。',
+    title: 'Select local folder',
+    description: 'Open the native OS folder selection dialog (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
         initialPath: { type: 'string' },
+        locale: { type: 'string' },
       },
       additionalProperties: true,
     },
@@ -287,8 +288,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_add_workspace',
-    title: '添加工作区目录',
-    description: '验证并持久化记录手动添加的工作区目录（仅 UI 调用）。',
+    title: 'Add workspace directory',
+    description: 'Validate and persist a manually added workspace directory (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -301,8 +302,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_select_workspace',
-    title: '选择工作区目录',
-    description: '选择工作区；若当前旧对话尚未绑定目录，则自动将其永久绑定（仅 UI 调用）。',
+    title: 'Select workspace directory',
+    description: 'Select a workspace directory and bind it to an unmapped conversation when applicable (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -315,8 +316,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_remove_workspace',
-    title: '从列表移除工作区目录',
-    description: '从文件快选已记录工作区列表中移除指定目录，不删除磁盘文件（仅 UI 调用）。',
+    title: 'Remove workspace from list',
+    description: 'Remove a workspace entry from Quick Files history without deleting local files (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -331,8 +332,8 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: 'qf_copy_text',
-    title: '复制文本到剪贴板',
-    description: '以 UTF-8 安全方式复制文本到系统剪贴板（仅 UI 调用）。',
+    title: 'Copy text to clipboard',
+    description: 'Copy text safely as UTF-8 to the system clipboard (UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -355,7 +356,7 @@ function toolOk(text, structuredContent) {
 function toolErr(message) {
   return {
     isError: true,
-    content: [{ type: 'text', text: String(message || '操作失败') }],
+    content: [{ type: 'text', text: String(message || 'Operation failed') }],
   };
 }
 
@@ -438,8 +439,8 @@ async function handleToolCall(name, args, metaHints) {
       const ctx = await resolveContextWithDiag(args, metaHints, name);
       await attachRootListingIfNeeded(ctx, args, true);
       const summary = ctx.activeWorkspace
-        ? `已打开「文件快选」，当前工作区：${ctx.activeWorkspace}`
-        : '已打开「文件快选」，请选择要浏览的工作区目录。';
+        ? `Opened Quick Files for workspace: ${ctx.activeWorkspace}`
+        : 'Opened Quick Files. Select a workspace directory to browse.';
       return toolOk(summary, ctx);
     }
 
@@ -470,20 +471,20 @@ async function handleToolCall(name, args, metaHints) {
 
     case 'qf_reveal_in_explorer': {
       const res = await revealInExplorer(args.workspaceRoot, args.targetPath);
-      return toolOk(`已定位：${res.targetPath}`, res);
+      return toolOk(`Revealed: ${res.targetPath}`, res);
     }
 
     case 'qf_open_default':
     case 'qf_open_floating_window': {
       // Backwards-compatible alias for any cached older UI bundle
       const res = await openWithDefaultApp(args.workspaceRoot, args.targetPath);
-      return toolOk(`已用默认程序打开：${res.targetPath}`, res);
+      return toolOk(`Opened with default app: ${res.targetPath}`, res);
     }
 
     case 'qf_open_folder_picker': {
-      const picked = await pickFolderDialog(pluginRoot, args.initialPath || '');
+      const picked = await pickFolderDialog(pluginRoot, args.initialPath || '', args.locale || '');
       if (picked.cancelled || !picked.path) {
-        return toolOk('已取消选择目录', { cancelled: true, unsupported: Boolean(picked.unsupported), path: null });
+        return toolOk('Folder selection cancelled', { cancelled: true, unsupported: Boolean(picked.unsupported), path: null });
       }
       const entry = registry.addManualWorkspace(picked.path);
       const convId = args.conversationId || metaHints.conversationId || null;
@@ -491,7 +492,7 @@ async function handleToolCall(name, args, metaHints) {
         ? registry.recordConversationWorkspace(convId, [entry.path], { overwrite: false })
         : false;
       const rootListing = await tryListRoot(entry.path, args.showHidden);
-      return toolOk(`已添加工作区：${entry.path}`, { cancelled: false, path: entry.path, boundConversation, workspace: entry, rootListing });
+      return toolOk(`Added workspace: ${entry.path}`, { cancelled: false, path: entry.path, boundConversation, workspace: entry, rootListing });
     }
 
     case 'qf_add_workspace': {
@@ -501,13 +502,13 @@ async function handleToolCall(name, args, metaHints) {
         ? registry.recordConversationWorkspace(convId, [entry.path], { overwrite: false })
         : false;
       const rootListing = await tryListRoot(entry.path, args.showHidden);
-      return toolOk(`已添加工作区：${entry.path}`, { ok: true, boundConversation, workspace: entry, rootListing });
+      return toolOk(`Added workspace: ${entry.path}`, { ok: true, boundConversation, workspace: entry, rootListing });
     }
 
     case 'qf_select_workspace': {
       const normPath = normalizeWinPath(args.path);
       if (!normPath || !isExistingDirectory(normPath)) {
-        throw new Error(`目录不存在或无法访问：${args.path}`);
+        throw new Error(`Directory does not exist or cannot be accessed: ${args.path}`);
       }
       const convId = args.conversationId || metaHints.conversationId || null;
       const boundConversation = convId
@@ -521,14 +522,14 @@ async function handleToolCall(name, args, metaHints) {
         lastUsedAt: Date.now(),
       };
       const rootListing = await tryListRoot(normPath, args.showHidden);
-      return toolOk(`已选择工作区：${normPath}`, { ok: true, boundConversation, workspace, rootListing });
+      return toolOk(`Selected workspace: ${normPath}`, { ok: true, boundConversation, workspace, rootListing });
     }
 
     case 'qf_remove_workspace': {
       const removed = registry.removeWorkspace(args.path, args.conversationId || metaHints.conversationId);
       const ctx = await resolveContextWithDiag(args, metaHints, name);
       await attachRootListingIfNeeded(ctx, args, false);
-      return toolOk(`已从列表移除工作区：${removed.removedPath}`, {
+      return toolOk(`Removed workspace from list: ${removed.removedPath}`, {
         ...removed,
         ...ctx,
       });
@@ -536,7 +537,7 @@ async function handleToolCall(name, args, metaHints) {
 
     case 'qf_copy_text': {
       await copyToClipboard(args.text);
-      return toolOk('已复制到剪贴板', { ok: true });
+      return toolOk('Copied to clipboard', { ok: true });
     }
 
     default:
@@ -586,8 +587,8 @@ async function handleRequest(msg) {
           resources: [
             {
               uri: APP_URI,
-              name: '文件快选',
-              description: '增强版侧边栏文件浏览器 UI',
+              name: 'Quick Files',
+              description: 'Enhanced sidebar file explorer UI',
               mimeType: 'text/html;profile=mcp-app',
               _meta: { ui: { prefersBorder: false } },
             },

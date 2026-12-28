@@ -31,7 +31,7 @@ export function stripClixml(text) {
  */
 export function buildRevealCommand(targetPath) {
   const norm = normalizeWinPath(targetPath);
-  if (!norm) throw new Error('目标路径为空');
+  if (!norm) throw new Error('Target path is empty');
 
   if (IS_WIN) {
     if (/^[A-Z]:\\$/.test(norm)) {
@@ -119,7 +119,7 @@ export function buildRevealCommand(targetPath) {
  */
 export function buildOpenDefaultCommand(targetPath) {
   const norm = normalizeWinPath(targetPath);
-  if (!norm) throw new Error('目标路径为空');
+  if (!norm) throw new Error('Target path is empty');
 
   if (IS_WIN) {
     const psScript = [
@@ -185,13 +185,13 @@ export function assertAuthorizedTarget(workspaceRoot, targetPath) {
   const normRoot = normalizeWinPath(workspaceRoot);
   const normTarget = normalizeWinPath(targetPath);
   if (!normRoot || !isExistingDirectory(normRoot)) {
-    throw new Error(`工作区目录不存在：${workspaceRoot}`);
+    throw new Error(`Workspace directory does not exist: ${workspaceRoot}`);
   }
   if (!normTarget || !isWithinRoot(normTarget, normRoot)) {
-    throw new Error('拒绝访问：目标路径超出当前工作区范围');
+    throw new Error('Access denied: target path is outside the active workspace');
   }
   if (!isExistingPath(normTarget)) {
-    throw new Error(`文件或目录不存在：${normTarget}`);
+    throw new Error(`File or directory does not exist: ${normTarget}`);
   }
   return { normRoot, normTarget };
 }
@@ -236,7 +236,7 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
       if (timer) clearTimeout(timer);
       if (settled) return;
       settled = true;
-      reject(new Error(`无法启动默认打开程序：${err?.message || err}`));
+      reject(new Error(`Unable to launch default application: ${err?.message || err}`));
     });
 
     if (!IS_WIN) {
@@ -254,7 +254,7 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
         resolve({ ok: true, mode: spec.mode, targetPath: normTarget });
       } else {
         const cleaned = stripClixml(stderr);
-        reject(new Error(`打开失败：${cleaned || `退出码 ${code}`}`));
+        reject(new Error(`Failed to open: ${cleaned || `exit code ${code}`}`));
       }
     });
   });
@@ -297,7 +297,11 @@ export function copyToClipboard(text) {
   });
 }
 
-export function pickFolderDialog(pluginRoot, initialPath = '') {
+export function pickFolderDialog(pluginRoot, initialPath = '', locale = '') {
+  const isZh = String(locale || '').toLowerCase().startsWith('zh');
+  const promptText = isZh
+    ? '选择要添加到文件快选的文件夹'
+    : 'Select a folder to add to Quick Files';
   if (!IS_WIN) {
     if (process.platform === 'darwin') {
       const initNorm = normalizeWinPath(initialPath);
@@ -305,8 +309,8 @@ export function pickFolderDialog(pluginRoot, initialPath = '') {
       const script = [
         'try',
         hasInit
-          ? '  set chosen to POSIX path of (choose folder with prompt "选择要添加到文件快选的文件夹" default location POSIX file (system attribute "QF_INITIAL_PATH"))'
-          : '  set chosen to POSIX path of (choose folder with prompt "选择要添加到文件快选的文件夹")',
+          ? `  set chosen to POSIX path of (choose folder with prompt "${promptText}" default location POSIX file (system attribute "QF_INITIAL_PATH"))`
+          : `  set chosen to POSIX path of (choose folder with prompt "${promptText}")`,
         '  return chosen',
         'on error number -128',
         '  return ""',
@@ -341,9 +345,18 @@ export function pickFolderDialog(pluginRoot, initialPath = '') {
   }
   const scriptPath = path.join(pluginRoot, 'scripts', 'pick-folder.ps1');
   if (!fs.existsSync(scriptPath)) {
-    return Promise.reject(new Error('缺少目录选择脚本 scripts/pick-folder.ps1'));
+    return Promise.reject(new Error('Missing folder picker script scripts/pick-folder.ps1'));
   }
-  const args = ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', scriptPath];
+  const args = [
+    '-NoProfile',
+    '-STA',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    scriptPath,
+    '-Description',
+    promptText,
+  ];
   const initNorm = normalizeWinPath(initialPath);
   if (initNorm && isExistingDirectory(initNorm)) {
     args.push('-InitialPath', initNorm);

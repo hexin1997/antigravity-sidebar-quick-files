@@ -1,5 +1,6 @@
-﻿param(
-  [string]$InitialPath = ""
+param(
+  [string]$InitialPath = "",
+  [string]$Description = "Select a folder to add to Quick Files"
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,7 +11,7 @@ Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.Description = "选择要添加到文件快选的文件夹"
+$dialog.Description = $Description
 $dialog.ShowNewFolderButton = $false
 
 if ($InitialPath -and (Test-Path -LiteralPath $InitialPath -PathType Container)) {

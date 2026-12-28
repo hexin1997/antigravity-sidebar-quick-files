@@ -557,7 +557,7 @@ export class WorkspaceRegistry {
   addManualWorkspace(dirPath) {
     const norm = normalizeWinPath(dirPath);
     if (!norm || !isExistingDirectory(norm)) {
-      throw new Error(`目录不存在或无法访问：${dirPath}`);
+      throw new Error(`Directory does not exist or cannot be accessed: ${dirPath}`);
     }
     invalidatePathCaches(norm);
     const now = Date.now();
@@ -591,7 +591,7 @@ export class WorkspaceRegistry {
   removeWorkspace(dirPath, activeConversationId = null) {
     const norm = normalizeWinPath(dirPath);
     if (!norm) {
-      throw new Error('目标目录路径无效');
+      throw new Error('Target directory path is invalid');
     }
     const targetKey = toPathKey(norm);
     invalidatePathCaches(norm);
@@ -938,10 +938,10 @@ export async function listDirectory(workspaceRoot, dirPath, showHidden = false) 
   const normRoot = normalizeWinPath(workspaceRoot);
   const normDir = normalizeWinPath(dirPath || workspaceRoot);
   if (!normRoot || !isExistingDirectoryCached(normRoot)) {
-    throw new Error(`工作区目录不存在：${workspaceRoot}`);
+    throw new Error(`Workspace directory does not exist: ${workspaceRoot}`);
   }
   if (!normDir || !isWithinRoot(normDir, normRoot)) {
-    throw new Error('拒绝访问：目标路径超出当前工作区范围');
+    throw new Error('Access denied: target path is outside the active workspace');
   }
 
   let dirents;
@@ -953,9 +953,9 @@ export async function listDirectory(workspaceRoot, dirPath, showHidden = false) 
       if (toPathKey(normDir) === toPathKey(normRoot)) {
         invalidatePathCaches(normRoot);
       }
-      throw new Error(`目录不存在或已被删除：${normDir}`);
+      throw new Error(`Directory does not exist or was deleted: ${normDir}`);
     }
-    throw new Error(`无法读取目录：${err?.message || String(err)}`);
+    throw new Error(`Failed to read directory: ${err?.message || String(err)}`);
   }
 
   const relDir = toPosixRelPath(normRoot, normDir);
@@ -1037,7 +1037,7 @@ function scoreMatch(entry, qLower, tokens) {
 export async function searchFiles(workspaceRoot, query, showHidden = false, maxResults = 250) {
   const normRoot = normalizeWinPath(workspaceRoot);
   if (!normRoot || !isExistingDirectoryCached(normRoot)) {
-    throw new Error(`工作区目录不存在：${workspaceRoot}`);
+    throw new Error(`Workspace directory does not exist: ${workspaceRoot}`);
   }
   const q = typeof query === 'string' ? query.trim() : '';
   if (!q) {
