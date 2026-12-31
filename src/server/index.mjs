@@ -10,6 +10,7 @@ import {
   revealInExplorer,
 } from './actions.mjs';
 import {
+  checkDirectoriesChanged,
   isExistingDirectory,
   listDirectory,
   normalizeWinPath,
@@ -19,7 +20,7 @@ import {
 } from './workspace.mjs';
 
 const APP_URI = 'ui://quick-files/app.html';
-const SERVER_INFO = { name: 'quick-files', version: '1.6.0' };
+const SERVER_INFO = { name: 'quick-files', version: '1.6.1' };
 
 function parseCliArgs(argv) {
   let pluginRoot = process.env.PLUGIN_ROOT?.trim() || '';
@@ -204,6 +205,9 @@ const TOOL_DEFINITIONS = [
         knownConvId: { type: 'string' },
         knownHostWorkspace: { type: 'string' },
         knownEpoch: { type: 'number' },
+        watchWorkspaceRoot: { type: 'string' },
+        watchedDirs: { type: 'array', items: { type: 'string' } },
+        knownDirSigs: { type: 'object' },
       },
       additionalProperties: true,
     },
@@ -447,6 +451,17 @@ async function handleToolCall(name, args, metaHints) {
     case 'qf_get_context': {
       const ctx = await resolveContextWithDiag(args, metaHints, name);
       await attachRootListingIfNeeded(ctx, args, false);
+      if (!ctx.rootListing && Array.isArray(args.watchedDirs) && args.watchedDirs.length > 0) {
+        const watchRoot = args.watchWorkspaceRoot || args.knownWorkspace || ctx.activeWorkspace;
+        if (watchRoot) {
+          ctx.dirWatch = await checkDirectoriesChanged(
+            watchRoot,
+            args.watchedDirs,
+            Boolean(args.showHidden),
+            args.knownDirSigs,
+          );
+        }
+      }
       return toolOk(`Active workspace: ${ctx.activeWorkspace || 'none'}`, ctx);
     }
 

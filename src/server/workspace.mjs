@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -16,9 +17,14 @@ const DIR_EXISTS_POS_TTL_MS = 5000;
 const DIR_EXISTS_NEG_TTL_MS = 1500;
 const REALPATH_TTL_MS = 5000;
 const RESOLVED_CACHE_TTL_MS = 10000;
+const MAX_WATCHED_DIRS = 40;
+const DIR_SIG_REVALIDATE_MS = 2000;
+const DIR_SIG_CACHE_MAX = 256;
+export const MISSING_DIR_SIG = '__MISSING__';
 
 const dirExistsCache = new Map(); // pathKey -> { ok: boolean, ts: number }
 const realPathCache = new Map(); // pathKey -> { real: string, ts: number }
+const dirSigCache = new Map(); // "${pathKey}|${showHidden ? 1 : 0}" -> { mtimeNs, ctimeNs, sig, computedAt }
 
 function invalidatePathCaches(p) {
   if (!p) return;
@@ -26,6 +32,8 @@ function invalidatePathCaches(p) {
   if (!key) return;
   dirExistsCache.delete(key);
   realPathCache.delete(key);
+  dirSigCache.delete(`${key}|0`);
+  dirSigCache.delete(`${key}|1`);
 }
 
 function realpathCached(p) {
@@ -934,6 +942,171 @@ function sortEntries(entries) {
   return entries;
 }
 
+function computeDirSigFromItems(items, totalCount, truncated) {
+  const h = crypto.createHash('sha1');
+  h.update(`${totalCount}:${truncated ? 1 : 0}\0`);
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    h.update(it.isDir ? 'D:' : 'F:');
+    h.update(it.name);
+    h.update('\0');
+  }
+  return `${totalCount}:${truncated ? 1 : 0}:${h.digest('base64url').slice(0, 16)}`;
+}
+
+async function computeDirectorySignature(normDir, showHidden) {
+  let dirents;
+  try {
+    dirents = await fsp.readdir(normDir, { withFileTypes: true });
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
+      invalidatePathCaches(normDir);
+      return MISSING_DIR_SIG;
+    }
+    return null;
+  }
+
+  const dirPrefix = normDir.endsWith(path.sep) ? normDir : `${normDir}${path.sep}`;
+  const items = [];
+  const symlinks = [];
+  for (let i = 0; i < dirents.length; i++) {
+    const dirent = dirents[i];
+    const name = dirent.name;
+    if (!showHidden && (isHiddenName(name) || isIgnoredName(name))) {
+      continue;
+    }
+    if (dirent.isSymbolicLink()) {
+      symlinks.push(dirent);
+    } else {
+      items.push({ name, isDir: dirent.isDirectory() });
+    }
+  }
+
+  if (symlinks.length > 0) {
+    const symItems = await Promise.all(
+      symlinks.map(async (dirent) => {
+        const absPath = dirPrefix + dirent.name;
+        let isDir = false;
+        try {
+          const st = await fsp.stat(absPath);
+          isDir = st.isDirectory();
+        } catch {
+          isDir = false;
+        }
+        return { name: dirent.name, isDir };
+      }),
+    );
+    for (const se of symItems) items.push(se);
+  }
+
+  sortEntries(items);
+  const totalCount = items.length;
+  const truncated = totalCount > MAX_DIR_ENTRIES;
+  const finalItems = truncated ? items.slice(0, MAX_DIR_ENTRIES) : items;
+  return computeDirSigFromItems(finalItems, totalCount, truncated);
+}
+
+async function getDirectorySignature(normDir, showHidden) {
+  let st;
+  try {
+    st = await fsp.stat(normDir, { bigint: true });
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
+      invalidatePathCaches(normDir);
+      return MISSING_DIR_SIG;
+    }
+    return null;
+  }
+  if (!st.isDirectory()) {
+    invalidatePathCaches(normDir);
+    return MISSING_DIR_SIG;
+  }
+
+  const cacheKey = `${toPathKey(normDir)}|${showHidden ? 1 : 0}`;
+  const now = Date.now();
+  const cached = dirSigCache.get(cacheKey);
+  if (
+    cached &&
+    cached.mtimeNs === st.mtimeNs &&
+    cached.ctimeNs === st.ctimeNs &&
+    now - cached.computedAt < DIR_SIG_REVALIDATE_MS
+  ) {
+    return cached.sig;
+  }
+
+  const sig = await computeDirectorySignature(normDir, showHidden);
+  if (sig && sig !== MISSING_DIR_SIG) {
+    dirSigCache.delete(cacheKey);
+    dirSigCache.set(cacheKey, {
+      mtimeNs: st.mtimeNs,
+      ctimeNs: st.ctimeNs,
+      sig,
+      computedAt: Date.now(),
+    });
+    while (dirSigCache.size > DIR_SIG_CACHE_MAX) {
+      const oldestKey = dirSigCache.keys().next().value;
+      dirSigCache.delete(oldestKey);
+    }
+  }
+  return sig;
+}
+
+export async function checkDirectoriesChanged(
+  workspaceRoot,
+  watchedDirs,
+  showHidden = false,
+  knownDirSigs = null,
+) {
+  const normRoot = normalizeWinPath(workspaceRoot);
+  const hiddenFlag = Boolean(showHidden);
+  if (!normRoot || !Array.isArray(watchedDirs) || watchedDirs.length === 0) {
+    return { workspaceRoot: normRoot, showHidden: hiddenFlag, dirSigs: {}, changedDirs: [] };
+  }
+
+  const rootKey = toPathKey(normRoot);
+  const seen = new Set();
+  const targets = [];
+  for (let i = 0; i < watchedDirs.length && targets.length < MAX_WATCHED_DIRS; i++) {
+    const raw = watchedDirs[i];
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const normDir = normalizeWinPath(raw);
+    if (!normDir || !isWithinRoot(normDir, normRoot)) continue;
+    const dirKey = toPathKey(normDir);
+    if (!dirKey || seen.has(dirKey)) continue;
+    seen.add(dirKey);
+    targets.push({ dirPath: normDir, dirKey });
+  }
+
+  const dirSigs = {};
+  const changedDirs = [];
+  const WATCH_CONCURRENCY = 8;
+  for (let i = 0; i < targets.length; i += WATCH_CONCURRENCY) {
+    const batch = targets.slice(i, i + WATCH_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (t) => ({ ...t, sig: await getDirectorySignature(t.dirPath, hiddenFlag) })),
+    );
+    for (const r of results) {
+      if (!r.sig) continue;
+      dirSigs[r.dirKey] = r.sig;
+      if (r.sig === MISSING_DIR_SIG && r.dirKey === rootKey) {
+        invalidatePathCaches(normRoot);
+      }
+      const knownSig =
+        knownDirSigs && typeof knownDirSigs === 'object' ? knownDirSigs[r.dirKey] : undefined;
+      if (typeof knownSig === 'string' && knownSig !== r.sig) {
+        changedDirs.push({
+          dirPath: r.dirPath,
+          dirKey: r.dirKey,
+          sig: r.sig,
+          missing: r.sig === MISSING_DIR_SIG,
+        });
+      }
+    }
+  }
+
+  return { workspaceRoot: normRoot, showHidden: hiddenFlag, dirSigs, changedDirs };
+}
+
 export async function listDirectory(workspaceRoot, dirPath, showHidden = false) {
   const normRoot = normalizeWinPath(workspaceRoot);
   const normDir = normalizeWinPath(dirPath || workspaceRoot);
@@ -996,6 +1169,7 @@ export async function listDirectory(workspaceRoot, dirPath, showHidden = false) 
   const totalCount = entries.length;
   const truncated = totalCount > MAX_DIR_ENTRIES;
   const finalEntries = truncated ? entries.slice(0, MAX_DIR_ENTRIES) : entries;
+  const dirSig = computeDirSigFromItems(finalEntries, totalCount, truncated);
 
   return {
     workspaceRoot: normRoot,
@@ -1004,6 +1178,7 @@ export async function listDirectory(workspaceRoot, dirPath, showHidden = false) 
     entries: finalEntries,
     totalCount,
     truncated,
+    dirSig,
   };
 }
 

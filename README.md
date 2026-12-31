@@ -2,7 +2,7 @@
 
 <p align="left">
   <strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a>
-  &nbsp;·&nbsp; <code>v1.6.0</code>
+  &nbsp;·&nbsp; <code>v1.6.1</code>
   &nbsp;·&nbsp; <a href="./LICENSE">MIT License</a>
   &nbsp;·&nbsp; Zero Dependencies
   &nbsp;·&nbsp; <a href="./SECURITY.md">Security</a>
@@ -36,6 +36,7 @@ A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades th
 
 - **Automatic English / Chinese UI**: Adapts automatically to the host locale (`hostContext.locale` / `navigator.language`), switching all labels, tooltips, context menus, empty states, toasts, and native folder-picker prompts seamlessly between English and Simplified Chinese.
 - **Auto-Follow Active Workspace**: Automatically tracks the active Antigravity conversation (including fallback lookup for pre-existing conversations, up to `2,000` conversation mappings). Temporary manual folder switches never stick permanently—switching conversations or workspaces closes the dropdown and restores that conversation's own directory. Hover any item in the dropdown and click `×` to remove unused entries without deleting local files.
+- **Auto-Refresh & Anti-Misclick Protection**: Silently detects file additions, deletions, and renames across the workspace root, expanded folders, and search results (~0.5s handle-free polling + hover/focus checks without locking Windows folders). Freezes background row shifts during clicks, double-clicks, and open context menus to prevent misclicking adjacent files, and immediately clears ghost rows on missing-file errors.
 - **Right-Click `@` Mention Toggle**: Right-click any file or folder to attach `@filename` (turns into **Cancel `@`** on already-staged items). Uses SEP-1865 `ui/update-model-context` to pass lightweight absolute + relative path references—never stuffing file contents into context—so large files and cross-directory temp picks work instantaneously.
 - **Auto-Clear Staged `@` List After Sending**: Uses the official `PreInvocation` hook to track top-level user prompt turns and automatically clears the sidebar's staged pills and green indicators once a message is sent. Includes a timestamp race guard (never wipes items staged right *after* hitting Send) and ignores tool-loop follow-ups (`invocationNum > 0`) and subagents.
   > Note: Because MCP Apps `ui/update-model-context` is one-way, dismissing a chip directly on the composer before sending does not notify the iframe. To remove a staged item before sending, click `×` on its pill at the top of the Quick Files pane (or right-click → Cancel `@`).
@@ -65,17 +66,17 @@ agy plugin install https://github.com/hexin1997/antigravity-sidebar-quick-files.
 
 ### Option 2: Download Release ZIP & Ask Antigravity AI to Install
 
-1. Download **`quick-files-v1.6.0.zip`** from the [Latest Release](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest).
+1. Download **`quick-files-v1.6.1.zip`** from the [Latest Release](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest).
 2. Send this prompt to Antigravity AI (replace with your downloaded file path):
 
-> Please install `<full path to quick-files-v1.6.0.zip>` as a global Antigravity plugin:
+> Please install `<full path to quick-files-v1.6.1.zip>` as a global Antigravity plugin:
 > 1. Extract its contents into `~/.gemini/config/plugins/quick-files/` (`%USERPROFILE%\.gemini\config\plugins\quick-files\` on Windows) so `plugin.json` sits directly inside that folder (no nested `quick-files/quick-files/`).
 > 2. Verify that Node.js is installed (`node -v`).
 > 3. Do not modify `config.json`.
 
 ### Option 3: Manual Extraction
 
-Extract the contents of `quick-files-v1.6.0.zip` directly into your global plugins directory:
+Extract the contents of `quick-files-v1.6.1.zip` directly into your global plugins directory:
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\quick-files\`
 - **macOS / Linux**: `~/.gemini/config/plugins/quick-files/`
 

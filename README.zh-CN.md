@@ -2,7 +2,7 @@
 
 <p align="left">
   <a href="./README.md">English</a> | <strong>简体中文</strong>
-  &nbsp;·&nbsp; <code>v1.6.0</code>
+  &nbsp;·&nbsp; <code>v1.6.1</code>
   &nbsp;·&nbsp; <a href="./LICENSE">MIT License</a>
   &nbsp;·&nbsp; Zero Dependencies
   &nbsp;·&nbsp; <a href="./SECURITY.md">安全说明</a>
@@ -36,6 +36,7 @@
 
 - **中英文界面自动适配**：自动跟随宿主语言（`hostContext.locale` / `navigator.language`），在中文与英文界面之间无感切换所有按钮、菜单、提示语与系统选目录弹窗。
 - **自动跟随对话工作区**：自动识别 Antigravity 当前对话（含历史对话兜底，支持高达 `2,000` 条对话映射）并秒切目录；临时手动切去其他文件夹仅作当前浏览与添加，切换对话或工作区后自动收起下拉面板并恢复当前对话对应目录。悬停下拉目录项可点击右侧 `×` 移除不再使用的记录（不删除本地文件）。
+- **目录变更自动刷新与防误触保护**：约 0.5 秒无句柄自动检测根目录、已展开子目录及搜索结果的新增、重命名与删除（鼠标移入或切回窗口即时检测，不使用 `fs.watch` 避免占用 Windows 文件夹句柄）。按下鼠标、双击保护期及右键菜单打开期间自动冻结行位防止跳行误点，误点已删幽灵项时也会立即清理。
 - **右键 `@` 添加 / 取消（轻量路径引用）**：右键文件或文件夹 → `@ 添加到当前对话`（已添加后自动变为 `取消 @ 添加`）。通过 SEP-1865 `ui/update-model-context` 传入轻量绝对路径 + 相对路径引用，不塞正文、不占上下文，跨目录临时添加亦可直达。
 - **发送消息后自动清空 `@` 列表**：通过官方 `PreInvocation` Hook 精确跟踪顶层对话发言轮次，每发出一条消息自动清空右侧已 `@` 胶囊与绿色标记（避免下一轮重复带入旧文件）。内置时间戳防竞态（不误清发送后刚新加的文件），工具调用续轮与子代理均不误触发。
   > 说明：受限于宿主与 MCP Apps 单向协议，发送前直接在对话框胶囊上点 `×` 不会反向通知插件；取消发送前已添加的项请点击右侧栏顶部 `@文件名 ×` 胶囊或右键选「取消 @ 添加」。
@@ -65,17 +66,17 @@ agy plugin install https://github.com/hexin1997/antigravity-sidebar-quick-files.
 
 ### 方式二：下载 Release 安装包，发给 Antigravity AI 自动安装
 
-1. 前往 [Releases 页面](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest) 下载最新的 **`quick-files-v1.6.0.zip`**。
+1. 前往 [Releases 页面](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest) 下载最新的 **`quick-files-v1.6.1.zip`**。
 2. 将下面这段话（替换为压缩包真实路径）发给 Antigravity AI：
 
-> 帮我把 `这里换成 quick-files-v1.6.0.zip 的完整路径` 安装为 Antigravity 全局插件：
+> 帮我把 `这里换成 quick-files-v1.6.1.zip 的完整路径` 安装为 Antigravity 全局插件：
 > 1. 解压到全局插件目录 `~/.gemini/config/plugins/quick-files/`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\quick-files\`），确保该目录下直接就是 `plugin.json`（不要多套一层 `quick-files` 文件夹）；
 > 2. 检查一下我电脑是否安装了 Node.js（`node -v`）；
 > 3. 不要修改 `config.json`。
 
 ### 方式三：手动解压安装
 
-将 `quick-files-v1.6.0.zip` 中的**全部内容**直接解压到 Antigravity 全局插件目录：
+将 `quick-files-v1.6.1.zip` 中的**全部内容**直接解压到 Antigravity 全局插件目录：
 - **Windows**：`%USERPROFILE%\.gemini\config\plugins\quick-files\`（即 `C:\Users\<用户名>\.gemini\config\plugins\quick-files\`）
 - **macOS / Linux**：`~/.gemini/config/plugins/quick-files/`
 

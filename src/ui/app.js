@@ -35,6 +35,9 @@
   const MAX_WS_CACHE = 12;
   const LOADING_INDICATOR_DELAY_MS = 80;
   const MAX_VISUAL_DEPTH = 10;
+  const DIR_WATCH_INTERVAL_MS = 500;
+  const TREE_INTERACTION_GRACE_MS = 400;
+  const MAX_WATCHED_DIRS = 40;
   const IGNORED_DIR_NAMES = new Set([
     'node_modules', '.git', '.hg', '.svn', '__pycache__', '.venv', 'venv',
     '.next', '.nuxt', 'dist', 'build', 'target', '.cache',
@@ -370,7 +373,7 @@
     return fallback || t('opFailed');
   }
 
-  const app = new McpAppClient({ name: 'Quick Files', version: '1.6.0' }, {});
+  const app = new McpAppClient({ name: 'Quick Files', version: '1.6.1' }, {});
 
   const state = {
     lang: detectLang(),
@@ -395,6 +398,8 @@
     // Dir tree maps (keyed by pathKey)
     dirEntries: new Map(),     // dirKey -> FileEntry[]
     dirTotals: new Map(),      // dirKey -> { totalCount, truncated }
+    dirSigs: new Map(),        // dirKey -> server dirSig
+    searchWatchSigs: new Map(), // dirKey -> server dirSig while in search mode
     dirLoadedAt: new Map(),    // dirKey -> timestamp ms
     openingFileAt: new Map(),  // pathKey -> timestamp ms
     dirLoading: new Set(),     // dirKey
@@ -402,7 +407,7 @@
     expanded: new Set(),       // dirKey
     entriesByKey: new Map(),   // pathKey -> FileEntry
     rowIndexByKey: new Map(),  // pathKey -> flatRows index
-    workspaceCache: new Map(), // wsKey -> { dirEntries, dirTotals, expanded, updatedAt }
+    workspaceCache: new Map(), // wsKey -> { dirEntries, dirTotals, dirSigs, expanded, updatedAt }
     // Virtual list state
     renderedRange: { start: -1, end: -1, rowsRef: null },
     viewportEl: null,
@@ -442,10 +447,16 @@
     inFlightActiveSignal: false,
     lastSyncCompletedAt: 0,
     lastFullRefreshAt: 0,
+    lastDirWatchAt: 0,
     lastImmediateSyncAt: 0,
     pendingSyncQueued: false,
     pendingRefreshFiles: false,
     pendingActiveSignal: false,
+    pendingCheckDirs: false,
+    treePointerDown: false,
+    treeFreezeUntil: 0,
+    pendingQuietDirUpdates: new Map(), // dirKey -> payload
+    pendingQuietSearchUpdate: null,
     currentConversationId: null,
     conversationMapped: true,
   };
@@ -593,6 +604,7 @@
     state.workspaceCache.set(wsKey, {
       dirEntries: new Map(state.dirEntries),
       dirTotals: new Map(state.dirTotals),
+      dirSigs: new Map(state.dirSigs),
       expanded: new Set(state.expanded),
       updatedAt: Date.now(),
     });
@@ -909,6 +921,15 @@
     }
     for (const k of [...state.dirErrors.keys()]) {
       if (isStaleChild(k)) state.dirErrors.delete(k);
+    }
+    for (const k of [...state.dirSigs.keys()]) {
+      if (isStaleChild(k)) state.dirSigs.delete(k);
+    }
+    for (const k of [...state.dirLoadedAt.keys()]) {
+      if (isStaleChild(k)) state.dirLoadedAt.delete(k);
+    }
+    for (const k of [...state.pendingQuietDirUpdates.keys()]) {
+      if (isStaleChild(k)) state.pendingQuietDirUpdates.delete(k);
     }
   }
 
@@ -1873,45 +1894,67 @@
     selectOnly(entry);
   }
 
-  async function loadDir(dirPath, { quiet = false, wsSeq = state.workspaceSeq, skipRender = false } = {}) {
-    if (!state.workspaceRoot) return { ok: false, notFound: false };
-    const wsRoot = state.workspaceRoot;
-    const rootKey = toPathKeyClient(wsRoot);
-    const dirKey = toPathKeyClient(dirPath);
-    const nextSeq = (state.dirSeq.get(dirKey) || 0) + 1;
-    state.dirSeq.set(dirKey, nextSeq);
+  let deferredFlushTimer = null;
 
-    const prevList = state.dirEntries.get(dirKey);
-    const prevMeta = state.dirTotals.get(dirKey);
-    const hadError = state.dirErrors.has(dirKey);
-    let shownLoading = false;
-    let loadingTimer = null;
+  function isTreeInteractionFrozen() {
+    return Boolean(
+      state.treePointerDown ||
+      Date.now() < state.treeFreezeUntil ||
+      dom.ctxMenu.classList.contains('open'),
+    );
+  }
 
-    if (!quiet) {
-      state.dirErrors.delete(dirKey);
-      loadingTimer = setTimeout(() => {
-        if (wsSeq !== state.workspaceSeq || state.dirSeq.get(dirKey) !== nextSeq) return;
-        if (dirKey !== rootKey && !state.expanded.has(dirKey)) return;
-        shownLoading = true;
-        state.dirLoading.add(dirKey);
-        if (dirKey === rootKey) state.loadingRoot = true;
-        renderTree();
-      }, LOADING_INDICATOR_DELAY_MS);
+  function hasPendingQuietUpdates() {
+    return state.pendingQuietDirUpdates.size > 0 || Boolean(state.pendingQuietSearchUpdate);
+  }
+
+  function clearPendingQuietUpdates() {
+    state.pendingQuietDirUpdates.clear();
+    state.pendingQuietSearchUpdate = null;
+    clearTimeout(deferredFlushTimer);
+    deferredFlushTimer = null;
+  }
+
+  function getParentAbsPath(absPath) {
+    if (typeof absPath !== 'string' || !absPath.trim()) return null;
+    const isWin = isWinStylePath(absPath);
+    const sep = isWin ? '\\' : '/';
+    let norm = absPath.replace(isWin ? /\//g : /\\/g, sep);
+    if (isWin && /^[a-zA-Z]:\\+$/.test(norm)) return null;
+    if (!isWin && /^\/+$/.test(norm)) return null;
+    norm = norm.replace(/[\\/]+$/, '');
+    const idx = norm.lastIndexOf(sep);
+    if (idx < 0) return null;
+    if (idx === 0) return isWin ? null : '/';
+    let parent = norm.slice(0, idx);
+    if (isWin && /^[a-zA-Z]:$/.test(parent)) parent += '\\';
+    return parent;
+  }
+
+  function scheduleDeferredFlush() {
+    clearTimeout(deferredFlushTimer);
+    deferredFlushTimer = null;
+    if (!hasPendingQuietUpdates()) return;
+    if (state.treePointerDown || dom.ctxMenu.classList.contains('open')) return;
+    const delay = Math.max(0, state.treeFreezeUntil - Date.now()) + 10;
+    deferredFlushTimer = setTimeout(() => {
+      deferredFlushTimer = null;
+      flushPendingQuietUpdates();
+    }, delay);
+  }
+
+  function applyDirUpdate(payload) {
+    if (!payload || payload.wsSeq !== state.workspaceSeq || payload.showHidden !== state.showHidden) {
+      return false;
     }
-
-    let shouldRender = false;
-    let result = { ok: false, notFound: false };
-    try {
-      const data = await callTool('qf_list_dir', {
-        workspaceRoot: wsRoot,
-        dirPath,
-        showHidden: state.showHidden,
-      });
-      if (wsSeq !== state.workspaceSeq) return { ok: false, notFound: false };
-      if (state.dirSeq.get(dirKey) !== nextSeq) return { ok: false, notFound: false };
-      const entries = Array.isArray(data.entries) ? data.entries : [];
-      const totalCount = Number.isFinite(data.totalCount) ? data.totalCount : entries.length;
-      const truncated = Boolean(data.truncated);
+    const { dirKey, rootKey, quiet, kind } = payload;
+    if (kind === 'ok') {
+      const prevList = state.dirEntries.get(dirKey);
+      const prevMeta = state.dirTotals.get(dirKey);
+      const hadError = state.dirErrors.has(dirKey);
+      const entries = payload.entries;
+      const totalCount = payload.totalCount;
+      const truncated = payload.truncated;
       const nextSig = entriesSignature(entries, totalCount, truncated);
       const prevSig = Array.isArray(prevList)
         ? entriesSignature(prevList, prevMeta?.totalCount ?? prevList.length, Boolean(prevMeta?.truncated))
@@ -1920,6 +1963,9 @@
 
       state.dirErrors.delete(dirKey);
       state.dirLoadedAt.set(dirKey, Date.now());
+      if (typeof payload.dirSig === 'string') {
+        state.dirSigs.set(dirKey, payload.dirSig);
+      }
       if (dirKey === rootKey) {
         state.rootLoadedOnce = true;
         state.rootError = null;
@@ -1940,38 +1986,207 @@
             !state.dirEntries.has(child.pathKey) &&
             !state.dirLoading.has(child.pathKey)
           ) {
-            loadDir(child.absPath, { quiet: true, wsSeq });
+            loadDir(child.absPath, { quiet: true, wsSeq: payload.wsSeq });
           }
         }
-        shouldRender = true;
+        return true;
+      }
+      return false;
+    }
+    if (kind === 'notFound') {
+      state.expanded.delete(dirKey);
+      state.dirEntries.delete(dirKey);
+      state.dirTotals.delete(dirKey);
+      state.dirErrors.delete(dirKey);
+      state.dirSigs.delete(dirKey);
+      state.dirLoadedAt.delete(dirKey);
+      removeFolderAndDescendants(dirKey);
+      return true;
+    }
+    if (kind === 'error') {
+      state.dirErrors.set(dirKey, payload.msg);
+      state.dirSigs.set(dirKey, '__ERROR__');
+      if (dirKey === rootKey) {
+        state.rootError = payload.msg;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function flushPendingQuietUpdates() {
+    if (isTreeInteractionFrozen()) {
+      scheduleDeferredFlush();
+      return;
+    }
+    clearTimeout(deferredFlushTimer);
+    deferredFlushTimer = null;
+    let needRender = false;
+    if (state.pendingQuietDirUpdates.size > 0) {
+      const updates = [...state.pendingQuietDirUpdates.values()].sort(
+        (a, b) => a.dirKey.length - b.dirKey.length,
+      );
+      state.pendingQuietDirUpdates.clear();
+      for (let i = 0; i < updates.length; i++) {
+        if (applyDirUpdate(updates[i])) {
+          needRender = true;
+        }
+      }
+    }
+    if (state.pendingQuietSearchUpdate) {
+      const su = state.pendingQuietSearchUpdate;
+      state.pendingQuietSearchUpdate = null;
+      if (
+        su.wsSeq === state.workspaceSeq &&
+        su.searchSeq === state.searchSeq &&
+        su.showHidden === state.showHidden &&
+        Boolean(state.searchQuery.trim())
+      ) {
+        state.searchResults = su.entries;
+        state.searchTruncated = su.truncated;
+        needRender = true;
+      }
+    }
+    if (needRender) {
+      renderTree({ resetScroll: false });
+    }
+  }
+
+  async function refreshParentIfEntryMissing(entry, err) {
+    if (!entry || !state.workspaceRoot) return;
+    const msg = String(err?.message || err || '');
+    if (!/does not exist|not found|ENOENT|不存在|已被删除/i.test(msg)) return;
+    state.treePointerDown = false;
+    state.treeFreezeUntil = 0;
+    if (state.searchQuery.trim()) {
+      await runSearch(state.searchQuery, { quiet: true });
+      return;
+    }
+    const rootKey = toPathKeyClient(state.workspaceRoot);
+    const parentAbs = getParentAbsPath(entry.absPath);
+    if (parentAbs) {
+      const parentKey = toPathKeyClient(parentAbs);
+      if (parentKey === rootKey || isDescendantKey(parentKey, rootKey)) {
+        await loadDir(parentAbs, { quiet: true });
+        return;
+      }
+    }
+    await loadDir(state.workspaceRoot, { quiet: true });
+  }
+
+  async function loadDir(dirPath, { quiet = false, wsSeq = state.workspaceSeq, skipRender = false } = {}) {
+    if (!state.workspaceRoot) return { ok: false, notFound: false };
+    const wsRoot = state.workspaceRoot;
+    const rootKey = toPathKeyClient(wsRoot);
+    const dirKey = toPathKeyClient(dirPath);
+    const reqShowHidden = state.showHidden;
+    const nextSeq = (state.dirSeq.get(dirKey) || 0) + 1;
+    state.dirSeq.set(dirKey, nextSeq);
+
+    const prevList = state.dirEntries.get(dirKey);
+    const prevMeta = state.dirTotals.get(dirKey);
+    const hadError = state.dirErrors.has(dirKey);
+    let shownLoading = false;
+    let loadingTimer = null;
+
+    if (!quiet) {
+      state.pendingQuietDirUpdates.delete(dirKey);
+      state.dirErrors.delete(dirKey);
+      loadingTimer = setTimeout(() => {
+        if (wsSeq !== state.workspaceSeq || reqShowHidden !== state.showHidden || state.dirSeq.get(dirKey) !== nextSeq) return;
+        if (dirKey !== rootKey && !state.expanded.has(dirKey)) return;
+        shownLoading = true;
+        state.dirLoading.add(dirKey);
+        if (dirKey === rootKey) state.loadingRoot = true;
+        renderTree();
+      }, LOADING_INDICATOR_DELAY_MS);
+    }
+
+    let shouldRender = false;
+    let result = { ok: false, notFound: false };
+    try {
+      const data = await callTool('qf_list_dir', {
+        workspaceRoot: wsRoot,
+        dirPath,
+        showHidden: reqShowHidden,
+      });
+      if (wsSeq !== state.workspaceSeq || reqShowHidden !== state.showHidden) return { ok: false, notFound: false };
+      if (state.dirSeq.get(dirKey) !== nextSeq) return { ok: false, notFound: false };
+      const entries = Array.isArray(data.entries) ? data.entries : [];
+      const totalCount = Number.isFinite(data.totalCount) ? data.totalCount : entries.length;
+      const truncated = Boolean(data.truncated);
+      const dirSig = typeof data.dirSig === 'string' ? data.dirSig : null;
+      const nextSig = entriesSignature(entries, totalCount, truncated);
+      const prevSig = Array.isArray(prevList)
+        ? entriesSignature(prevList, prevMeta?.totalCount ?? prevList.length, Boolean(prevMeta?.truncated))
+        : null;
+      const sameSignature = prevSig !== null && prevSig === nextSig;
+
+      const payload = {
+        kind: 'ok',
+        wsSeq,
+        showHidden: reqShowHidden,
+        dirKey,
+        rootKey,
+        quiet,
+        entries,
+        totalCount,
+        truncated,
+        dirSig,
+      };
+      if (quiet && isTreeInteractionFrozen()) {
+        if (!hadError && sameSignature) {
+          state.dirLoadedAt.set(dirKey, Date.now());
+          if (dirSig !== null) state.dirSigs.set(dirKey, dirSig);
+        } else {
+          state.pendingQuietDirUpdates.set(dirKey, payload);
+          scheduleDeferredFlush();
+        }
+      } else {
+        state.pendingQuietDirUpdates.delete(dirKey);
+        shouldRender = applyDirUpdate(payload);
       }
       result = { ok: true, notFound: false };
     } catch (err) {
-      if (wsSeq !== state.workspaceSeq) return { ok: false, notFound: false };
+      if (wsSeq !== state.workspaceSeq || reqShowHidden !== state.showHidden) return { ok: false, notFound: false };
       if (state.dirSeq.get(dirKey) !== nextSeq) return { ok: false, notFound: false };
       const msg = err?.message || t('readDirFailed');
-      if (dirKey !== rootKey && /不存在|已被删除|ENOENT|does not exist|not found|deleted/i.test(msg)) {
-        state.expanded.delete(dirKey);
-        state.dirEntries.delete(dirKey);
-        state.dirTotals.delete(dirKey);
-        state.dirErrors.delete(dirKey);
-        removeFolderAndDescendants(dirKey);
-        shouldRender = true;
-        result = { ok: false, notFound: true };
-      } else {
-        state.dirErrors.set(dirKey, msg);
-        if (dirKey === rootKey) {
-          state.rootError = msg;
+      const isNotFound =
+        dirKey !== rootKey && /不存在|已被删除|ENOENT|does not exist|not found|deleted/i.test(msg);
+      const payload = isNotFound
+        ? {
+          kind: 'notFound',
+          wsSeq,
+          showHidden: reqShowHidden,
+          dirKey,
+          rootKey,
+          quiet,
+          dirSig: '__MISSING__',
         }
-        shouldRender = true;
-        result = { ok: false, notFound: false };
+        : {
+          kind: 'error',
+          wsSeq,
+          showHidden: reqShowHidden,
+          dirKey,
+          rootKey,
+          quiet,
+          msg,
+          dirSig: '__ERROR__',
+        };
+      if (quiet && isTreeInteractionFrozen()) {
+        state.pendingQuietDirUpdates.set(dirKey, payload);
+        scheduleDeferredFlush();
+      } else {
+        state.pendingQuietDirUpdates.delete(dirKey);
+        shouldRender = applyDirUpdate(payload);
       }
+      result = { ok: false, notFound: isNotFound };
     } finally {
       if (loadingTimer) clearTimeout(loadingTimer);
-      if (wsSeq === state.workspaceSeq && state.dirSeq.get(dirKey) === nextSeq) {
+      if (wsSeq === state.workspaceSeq && reqShowHidden === state.showHidden && state.dirSeq.get(dirKey) === nextSeq) {
         state.dirLoading.delete(dirKey);
         if (dirKey === rootKey) state.loadingRoot = false;
-        if (!skipRender && (shouldRender || shownLoading) && (dirKey === rootKey || state.expanded.has(dirKey))) {
+        if (!skipRender && (shouldRender || shownLoading) && (dirKey === rootKey || state.expanded.has(dirKey) || result.notFound)) {
           renderTree();
         }
       }
@@ -2062,12 +2277,15 @@
         closeWsMenu();
       }
       clearTimeout(searchDebounce);
+      clearPendingQuietUpdates();
       state.workspaceRoot = null;
       state.rootLoadedOnce = false;
       state.rootError = null;
       state.loadingRoot = false;
       state.dirEntries.clear();
       state.dirTotals.clear();
+      state.dirSigs.clear();
+      state.searchWatchSigs.clear();
       state.dirLoadedAt.clear();
       state.dirErrors.clear();
       state.dirLoading.clear();
@@ -2113,6 +2331,8 @@
       clearLocateFlash();
       closeContextMenu();
       closeWsMenu();
+      clearPendingQuietUpdates();
+      state.searchWatchSigs.clear();
       state.dirLoadedAt.clear();
       state.dirErrors.clear();
       state.dirLoading.clear();
@@ -2133,12 +2353,14 @@
       if (cached) {
         state.dirEntries = new Map(cached.dirEntries);
         state.dirTotals = new Map(cached.dirTotals);
+        state.dirSigs = new Map(cached.dirSigs || []);
         state.expanded = preserveExpanded ? state.expanded : new Set(cached.expanded);
         state.rootLoadedOnce = state.dirEntries.has(nextKey);
         restoredFromCache = state.rootLoadedOnce;
       } else {
         state.dirEntries.clear();
         state.dirTotals.clear();
+        state.dirSigs.clear();
         state.flatRows = [];
         state.selectableCount = 0;
         if (!preserveExpanded) state.expanded.clear();
@@ -2172,6 +2394,11 @@
         totalCount,
         truncated: Boolean(preloadedRootListing.truncated),
       });
+      if (typeof preloadedRootListing.dirSig === 'string') {
+        state.dirSigs.set(nextKey, preloadedRootListing.dirSig);
+      } else {
+        state.dirSigs.delete(nextKey);
+      }
       state.dirLoadedAt.set(nextKey, Date.now());
       if (!preloadedRootListing.truncated) {
         pruneDeletedSubdirs(nextKey, preloadedRootListing.entries);
@@ -2297,6 +2524,7 @@
       showToast(t('revealedOk'));
     } catch (err) {
       showToast(t('revealFailed', { msg: err?.message || err }), 2600);
+      refreshParentIfEntryMissing(entry, err);
     }
   }
 
@@ -2363,6 +2591,7 @@
     } catch (err) {
       state.openingFileAt.delete(entry.pathKey);
       showToast(t('openFailed', { msg: err?.message || err }), 2600);
+      refreshParentIfEntryMissing(entry, err);
     }
   }
 
@@ -2521,6 +2750,9 @@
   function closeContextMenu() {
     dom.ctxMenu.classList.remove('open');
     state.menuTargetKeys = [];
+    if (hasPendingQuietUpdates()) {
+      scheduleDeferredFlush();
+    }
   }
 
   // Workspace menu
@@ -2795,10 +3027,16 @@
     const trimmed = query.trim();
     const mySeq = ++state.searchSeq;
     const wsSeq = state.workspaceSeq;
+    const reqShowHidden = state.showHidden;
     if (!trimmed) {
+      state.searchWatchSigs.clear();
+      state.pendingQuietSearchUpdate = null;
       state.searchResults = null;
       state.searchTruncated = false;
       renderTree({ resetScroll: true });
+      if (state.workspaceRoot && state.rootLoadedOnce) {
+        triggerImmediateSync({ checkDirs: true, activeSignal: false });
+      }
       return;
     }
     if (!state.workspaceRoot) return;
@@ -2809,20 +3047,90 @@
       const data = await callTool('qf_search_files', {
         workspaceRoot: state.workspaceRoot,
         query: trimmed,
-        showHidden: state.showHidden,
+        showHidden: reqShowHidden,
         maxResults: 250,
       });
-      if (mySeq !== state.searchSeq || wsSeq !== state.workspaceSeq) return;
-      state.searchResults = Array.isArray(data.entries) ? data.entries : [];
-      state.searchTruncated = Boolean(data.truncated);
-      renderTree({ resetScroll: true });
+      if (mySeq !== state.searchSeq || wsSeq !== state.workspaceSeq || reqShowHidden !== state.showHidden) return;
+      const nextEntries = Array.isArray(data.entries) ? data.entries : [];
+      const nextTrunc = Boolean(data.truncated);
+      if (quiet) {
+        const prevEntries = Array.isArray(state.searchResults) ? state.searchResults : [];
+        const prevSig = entriesSignature(prevEntries, prevEntries.length, state.searchTruncated);
+        const nextSig = entriesSignature(nextEntries, nextEntries.length, nextTrunc);
+        if (prevSig === nextSig) return;
+        if (isTreeInteractionFrozen()) {
+          state.pendingQuietSearchUpdate = {
+            wsSeq,
+            searchSeq: mySeq,
+            showHidden: reqShowHidden,
+            entries: nextEntries,
+            truncated: nextTrunc,
+          };
+          scheduleDeferredFlush();
+          return;
+        }
+      }
+      state.pendingQuietSearchUpdate = null;
+      state.searchResults = nextEntries;
+      state.searchTruncated = nextTrunc;
+      renderTree({ resetScroll: !quiet });
     } catch (err) {
-      if (mySeq !== state.searchSeq || wsSeq !== state.workspaceSeq) return;
+      if (mySeq !== state.searchSeq || wsSeq !== state.workspaceSeq || reqShowHidden !== state.showHidden) return;
       showToast(t('searchFailed', { msg: err?.message || err }), 2400);
     }
   }
 
-  async function fetchContextAndSync({ refreshFiles = false, activeSignal = false } = {}) {
+  function collectWatchedDirsForPoll() {
+    if (!state.workspaceRoot || !state.rootLoadedOnce) return null;
+    const seen = new Set();
+    const watchedDirs = [];
+    const knownDirSigs = {};
+    const inSearch = Boolean(state.searchQuery.trim());
+
+    const pushWatch = (absPath) => {
+      if (watchedDirs.length >= MAX_WATCHED_DIRS) return;
+      if (typeof absPath !== 'string' || !absPath.trim()) return;
+      const k = toPathKeyClient(absPath);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      watchedDirs.push(absPath);
+      const known = inSearch
+        ? (state.searchWatchSigs.get(k) ?? state.dirSigs.get(k))
+        : (state.pendingQuietDirUpdates.get(k)?.dirSig ?? state.dirSigs.get(k) ?? (state.dirErrors.has(k) ? '__ERROR__' : undefined));
+      if (typeof known === 'string') {
+        knownDirSigs[k] = known;
+      }
+    };
+
+    pushWatch(state.workspaceRoot);
+    if (inSearch) {
+      const results = Array.isArray(state.searchResults) ? state.searchResults : [];
+      for (let i = 0; i < results.length && watchedDirs.length < MAX_WATCHED_DIRS; i++) {
+        const entry = results[i];
+        if (!entry || !entry.absPath) continue;
+        const parentAbs = getParentAbsPath(entry.absPath);
+        if (parentAbs) pushWatch(parentAbs);
+        if (entry.isDir && watchedDirs.length < MAX_WATCHED_DIRS) {
+          pushWatch(entry.absPath);
+        }
+      }
+    }
+    for (const expKey of state.expanded) {
+      if (watchedDirs.length >= MAX_WATCHED_DIRS) break;
+      const entry = state.entriesByKey.get(expKey);
+      if (entry && entry.isDir && entry.absPath) {
+        pushWatch(entry.absPath);
+      }
+    }
+
+    return {
+      watchWorkspaceRoot: state.workspaceRoot,
+      watchedDirs,
+      knownDirSigs,
+    };
+  }
+
+  async function fetchContextAndSync({ refreshFiles = false, activeSignal = false, checkDirs = false } = {}) {
     if (state.syncInFlight) return;
     state.syncInFlight = true;
     state.inFlightActiveSignal = Boolean(activeSignal);
@@ -2841,6 +3149,22 @@
       };
       if (state.lastConvSwitchEpoch !== null) reqArgs.knownEpoch = state.lastConvSwitchEpoch;
       if (state.workspaceRoot) reqArgs.knownWorkspace = state.workspaceRoot;
+      const reqWatchWsSeq = state.workspaceSeq;
+      const reqWatchRootKey = state.workspaceRoot ? toPathKeyClient(state.workspaceRoot) : null;
+      const reqWatchInSearch = Boolean(state.searchQuery.trim());
+      const wantDirWatch = Boolean(
+        state.workspaceRoot &&
+        state.rootLoadedOnce &&
+        (checkDirs || Date.now() - state.lastDirWatchAt >= DIR_WATCH_INTERVAL_MS),
+      );
+      if (wantDirWatch) {
+        const watchPayload = collectWatchedDirsForPoll();
+        if (watchPayload) {
+          reqArgs.watchWorkspaceRoot = watchPayload.watchWorkspaceRoot;
+          reqArgs.watchedDirs = watchPayload.watchedDirs;
+          reqArgs.knownDirSigs = watchPayload.knownDirSigs;
+        }
+      }
       const reqWsMutateSeq = state.wsMutateSeq;
       const ctx = await callTool('qf_get_context', reqArgs);
       if (reqWsMutateSeq !== state.wsMutateSeq) return;
@@ -2977,7 +3301,69 @@
         state.lastHostWorkspaceKey = incomingKey;
       }
 
-      // Refresh expanded dirs only on window focus / visibility change (throttled >3s)
+      if (
+        ctx.dirWatch &&
+        typeof ctx.dirWatch === 'object' &&
+        reqWatchWsSeq === state.workspaceSeq &&
+        reqShowHidden === state.showHidden &&
+        reqWatchRootKey === currentKey
+      ) {
+        state.lastDirWatchAt = Date.now();
+        const serverSigs = ctx.dirWatch.dirSigs && typeof ctx.dirWatch.dirSigs === 'object'
+          ? ctx.dirWatch.dirSigs
+          : {};
+        const changedDirs = Array.isArray(ctx.dirWatch.changedDirs) ? ctx.dirWatch.changedDirs : [];
+        if (reqWatchInSearch && state.searchQuery.trim()) {
+          for (const [k, sig] of Object.entries(serverSigs)) {
+            if (typeof sig === 'string') state.searchWatchSigs.set(k, sig);
+          }
+          if (changedDirs.length > 0) {
+            await runSearch(state.searchQuery, { quiet: true });
+          }
+        } else if (!state.searchQuery.trim()) {
+          const changedKeySet = new Set(changedDirs.map((c) => c && c.dirKey).filter(Boolean));
+          for (const [k, sig] of Object.entries(serverSigs)) {
+            if (
+              typeof sig === 'string' &&
+              !changedKeySet.has(k) &&
+              !state.pendingQuietDirUpdates.has(k) &&
+              !state.dirSigs.has(k) &&
+              state.dirEntries.has(k)
+            ) {
+              state.dirSigs.set(k, sig);
+            }
+          }
+          if (changedDirs.length > 0) {
+            const seenReload = new Set();
+            const dirsToReload = [];
+            const addReload = (absPath) => {
+              if (typeof absPath !== 'string' || !absPath.trim()) return;
+              const k = toPathKeyClient(absPath);
+              if (!k || seenReload.has(k)) return;
+              seenReload.add(k);
+              dirsToReload.push(absPath);
+            };
+            for (const c of changedDirs) {
+              if (!c || !c.dirPath) continue;
+              addReload(c.dirPath);
+              if (c.missing && c.dirKey !== currentKey) {
+                const parentAbs = getParentAbsPath(c.dirPath);
+                if (parentAbs) {
+                  const parentKey = toPathKeyClient(parentAbs);
+                  if (parentKey === currentKey || isDescendantKey(parentKey, currentKey)) {
+                    addReload(parentAbs);
+                  }
+                }
+              }
+            }
+            if (dirsToReload.length > 0) {
+              await Promise.all(dirsToReload.map((d) => loadDir(d, { quiet: true, wsSeq: reqWatchWsSeq })));
+            }
+          }
+        }
+      }
+
+      // Explicit full refresh (throttled >3s)
       if (refreshFiles && Date.now() - state.lastFullRefreshAt > 3000) {
         await refreshAllExpanded({ quiet: true });
       }
@@ -2994,10 +3380,12 @@
       if (state.pendingSyncQueued) {
         const queuedRefresh = state.pendingRefreshFiles;
         const queuedActive = state.pendingActiveSignal;
+        const queuedCheckDirs = state.pendingCheckDirs;
         state.pendingSyncQueued = false;
         state.pendingRefreshFiles = false;
         state.pendingActiveSignal = false;
-        triggerImmediateSync({ refreshFiles: queuedRefresh, activeSignal: queuedActive });
+        state.pendingCheckDirs = false;
+        triggerImmediateSync({ refreshFiles: queuedRefresh, activeSignal: queuedActive, checkDirs: queuedCheckDirs });
       }
     }
   }
@@ -3075,6 +3463,9 @@
     state.showHidden = !state.showHidden;
     state.workspaceCache.clear();
     state.dirLoadedAt.clear();
+    state.dirSigs.clear();
+    state.searchWatchSigs.clear();
+    clearPendingQuietUpdates();
     const rootKey = state.workspaceRoot ? toPathKeyClient(state.workspaceRoot) : null;
     const inSearch = Boolean(state.searchQuery.trim());
     if (inSearch) {
@@ -3158,6 +3549,26 @@
   });
 
   // Tree delegated event handlers & prevent Shift-click browser text selection
+  dom.tree.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 || e.button === 2) {
+      state.treePointerDown = true;
+      state.treeFreezeUntil = Math.max(state.treeFreezeUntil, Date.now() + TREE_INTERACTION_GRACE_MS);
+    }
+  });
+  window.addEventListener('pointerup', () => {
+    if (state.treePointerDown) {
+      state.treePointerDown = false;
+      state.treeFreezeUntil = Math.max(state.treeFreezeUntil, Date.now() + TREE_INTERACTION_GRACE_MS);
+      if (hasPendingQuietUpdates()) scheduleDeferredFlush();
+    }
+  });
+  window.addEventListener('pointercancel', () => {
+    if (state.treePointerDown) {
+      state.treePointerDown = false;
+      state.treeFreezeUntil = Math.max(state.treeFreezeUntil, Date.now() + TREE_INTERACTION_GRACE_MS);
+      if (hasPendingQuietUpdates()) scheduleDeferredFlush();
+    }
+  });
   dom.tree.addEventListener('mousedown', (e) => {
     if (e.shiftKey) {
       e.preventDefault();
@@ -3379,8 +3790,11 @@
     }
   }, { passive: true });
   window.addEventListener('blur', () => {
+    state.treePointerDown = false;
+    state.treeFreezeUntil = 0;
     closeContextMenu();
     closeWsMenu();
+    if (hasPendingQuietUpdates()) scheduleDeferredFlush();
   });
   let lastWinW = window.innerWidth;
   let lastWinH = window.innerHeight;
@@ -3434,56 +3848,67 @@
           loadWorkspace(hostWs.path, { forceRefresh: false, clearSearch: true });
         }
       }
-      triggerImmediateSync({ refreshFiles: true, activeSignal: true });
+      triggerImmediateSync({ refreshFiles: false, checkDirs: true, activeSignal: true });
       return true;
     }
     return false;
   }
 
   // Leading-edge immediate sync on focus / visibility / pointerenter
-  function triggerImmediateSync({ refreshFiles = false, activeSignal = false, fromHover = false } = {}) {
+  function triggerImmediateSync({ refreshFiles = false, activeSignal = false, fromHover = false, checkDirs = false } = {}) {
     if (!isPaneLayoutVisible()) return;
     const now = Date.now();
-    if (fromHover && !refreshFiles && !state.syncInFlight && now - state.lastSyncCompletedAt < 120) {
+    if (
+      fromHover &&
+      !refreshFiles &&
+      !(checkDirs && now - state.lastDirWatchAt >= 150) &&
+      !state.syncInFlight &&
+      now - state.lastSyncCompletedAt < 120
+    ) {
       return;
     }
     if (state.syncInFlight) {
       const shouldQueue =
         (activeSignal && !state.inFlightActiveSignal) ||
+        (checkDirs && now - state.lastDirWatchAt >= 150) ||
         (refreshFiles && now - state.lastFullRefreshAt > 3000);
       if (shouldQueue) {
         state.pendingSyncQueued = true;
         state.pendingRefreshFiles = state.pendingRefreshFiles || refreshFiles;
         state.pendingActiveSignal = state.pendingActiveSignal || activeSignal;
+        state.pendingCheckDirs = state.pendingCheckDirs || checkDirs;
       }
       return;
     }
     if (now - state.lastImmediateSyncAt < 80) {
       state.pendingRefreshFiles = state.pendingRefreshFiles || refreshFiles;
       state.pendingActiveSignal = state.pendingActiveSignal || activeSignal;
+      state.pendingCheckDirs = state.pendingCheckDirs || checkDirs;
       if (!state.pendingSyncQueued) {
         state.pendingSyncQueued = true;
         setTimeout(() => {
           if (state.pendingSyncQueued) {
             const rf = state.pendingRefreshFiles;
             const act = state.pendingActiveSignal;
+            const cd = state.pendingCheckDirs;
             state.pendingSyncQueued = false;
             state.pendingRefreshFiles = false;
             state.pendingActiveSignal = false;
-            triggerImmediateSync({ refreshFiles: rf, activeSignal: act });
+            state.pendingCheckDirs = false;
+            triggerImmediateSync({ refreshFiles: rf, activeSignal: act, checkDirs: cd });
           }
         }, 90);
       }
       return;
     }
     state.lastImmediateSyncAt = now;
-    fetchContextAndSync({ refreshFiles, activeSignal });
+    fetchContextAndSync({ refreshFiles, activeSignal, checkDirs });
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') {
       handlePaneHide();
     } else if (isPaneLayoutVisible() && !handlePaneShow()) {
-      triggerImmediateSync({ refreshFiles: true, activeSignal: true });
+      triggerImmediateSync({ refreshFiles: false, checkDirs: true, activeSignal: true });
     }
   });
   if (typeof ResizeObserver === 'function') {
@@ -3521,8 +3946,14 @@
       // ignore
     }
   }
-  window.addEventListener('focus', () => triggerImmediateSync({ refreshFiles: true, activeSignal: true }));
-  document.addEventListener('pointerenter', () => triggerImmediateSync({ refreshFiles: false, activeSignal: true, fromHover: true }));
+  window.addEventListener('focus', () => triggerImmediateSync({ refreshFiles: false, checkDirs: true, activeSignal: true }));
+  document.addEventListener('pointerenter', (e) => {
+    if (e.buttons === 0 && state.treePointerDown) {
+      state.treePointerDown = false;
+      if (hasPendingQuietUpdates()) scheduleDeferredFlush();
+    }
+    triggerImmediateSync({ refreshFiles: false, checkDirs: true, activeSignal: true, fromHover: true });
+  });
 
   // Register ALL SEP-1865 handlers BEFORE app.connect()
   app.ontoolinput = () => {};
