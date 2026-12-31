@@ -6,6 +6,7 @@
   &nbsp;·&nbsp; <a href="./LICENSE">MIT License</a>
   &nbsp;·&nbsp; Zero Dependencies
   &nbsp;·&nbsp; <a href="./SECURITY.md">Security</a>
+  &nbsp;·&nbsp; <a href="./CHANGELOG.md">Changelog</a>
 </p>
 
 A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades the side-pane file browser with workspace auto-tracking, right-click `@` path references, auto-clearing after sending a message, tri-state checkbox multi-selection, OS default-app opening, Explorer/Finder reveal, automatic **English / Chinese UI localization**, and smooth virtual scrolling for 5,000+ entries.
@@ -152,6 +153,26 @@ After editing files in `src/ui/` or `src/server/`, run the zero-dependency build
 ```bash
 node scripts/build.mjs
 ```
+
+---
+
+## Changelog
+
+### v1.6.1 (2026-12-31)
+- **Handle-free automatic directory refresh**: Silently detects file/folder additions, deletions, and renames (including case-only renames on Windows) across the workspace root, expanded subfolders, and search results (~0.5s background cadence plus immediate checks on hover/focus) without `fs.watch()` handles that lock folders on Windows.
+- **Anti-misclick interaction freeze**: Defers background tree updates while pressing a row (`pointerdown`), during the `400ms` double-click grace window after `pointerup`, and while the right-click context menu is open.
+- **Fixes**: Removed abrupt full-refresh triggers on `window.focus` that could shift rows mid-click, added instant ghost-row cleanup on missing-file (`ENOENT`) errors, and fixed a rendering omission when an expanded subfolder is deleted and auto-collapsed.
+
+<details>
+<summary>Earlier releases (v1.6.0 · v1.5.6 · v1.5.4)</summary>
+
+- **v1.6.0 (2026-12-29)**: Full English/Chinese UI localization (`hostContext.locale` / `navigator.language` + live switching), Marketplace-ready `plugin.json` schema and English metadata, English default `README.md` with `README.zh-CN.md`, added `SECURITY.md` and `CHANGELOG.md`, improved multi-select entry when only a folder is highlighted, and bilingual EN/ZH directory-not-found recovery.
+- **v1.5.6 (2026-12-27)**: Fixed fresh-install workspace dropdown closing during empty-workspace polling, improved ungrouped conversation binding and auto-detection of local `agentapi`, added empty-state manual path entry, replaced screenshots with sanitized `DemoProject` 16:9 showcase cards, and added Star callouts.
+- **v1.5.4 (2026-12-27)**: Initial public open-source release with auto workspace tracking, right-click `@` mentions, tri-state batch multi-select, default-app opening, Explorer/Finder reveal, search highlighting, SVG file icons, virtual scrolling, and zero third-party dependencies.
+
+</details>
+
+See [`CHANGELOG.md`](./CHANGELOG.md) for the full changelog and [GitHub Releases](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases) for bilingual release notes and downloadable archives.
 
 ---
 

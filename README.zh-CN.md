@@ -6,6 +6,7 @@
   &nbsp;·&nbsp; <a href="./LICENSE">MIT License</a>
   &nbsp;·&nbsp; Zero Dependencies
   &nbsp;·&nbsp; <a href="./SECURITY.md">安全说明</a>
+  &nbsp;·&nbsp; <a href="./CHANGELOG.md">更新日志</a>
 </p>
 
 专为 **Google Antigravity** 打造的零依赖 **MCP App** 侧边栏文件浏览器插件。解决原生文件面板右键功能单一的痛点，提供自动跟随对话工作区、右键一键 `@` 添加/取消、发消息后自动清空 `@` 列表、三态复选框批量多选、双击默认应用打开、**中英文界面自动适配**与虚拟滚动大目录浏览体验。
@@ -152,6 +153,26 @@ quick-files/
 ```bash
 node scripts/build.mjs
 ```
+
+---
+
+## 更新日志
+
+### v1.6.1（2026-12-31）
+- **无句柄目录自动刷新**：约 `0.5s` 自动检测根目录、已展开子目录及搜索结果的新增、重命名（含 Windows 仅改大小写）和删除，鼠标移入或切回窗口时即时检测；不使用 `fs.watch()`，避免 Windows 占用文件夹句柄。
+- **防误触交互冻结**：按下鼠标（`pointerdown`）、松开后 `400ms` 双击保护期内，以及右键菜单打开期间暂存后台更新，避免行位突然上移造成误点相邻文件。
+- **问题修复**：移除 `window.focus` 时导致点击瞬间跳行的强制全量刷新；双击打开或定位已删除文件（`ENOENT`）时立即清理幽灵行；修复已展开子目录被删并自动收起时偶发未重绘的问题。
+
+<details>
+<summary>查看更早版本（v1.6.0 · v1.5.6 · v1.5.4）</summary>
+
+- **v1.6.0（2026-12-29）**：完整中英文界面自动适配与实时切换、按官方市场标准完善 `plugin.json` Schema 与英文元数据、默认英文 `README.md` 与 `README.zh-CN.md`、新增 `SECURITY.md` 与 `CHANGELOG.md`、优化仅高亮文件夹进入多选时的误勾选问题，并完善中英双语目录不存在恢复逻辑。
+- **v1.5.6（2026-12-27）**：修复首次安装空工作区轮询导致下拉菜单自动收起的问题、改进未分组对话绑定与本地 `agentapi` 自动探测、空状态新增「手动输入路径」按钮、替换为 4 张脱敏 `DemoProject` 16:9 展示图并补充求 Star 文案。
+- **v1.5.4（2026-12-27）**：首个开源发布版本，包含自动跟随对话工作区、右键 `@` 添加/取消、三态复选框批量多选、默认程序打开、资源管理器/访达定位、搜索高亮、SVG 矢量图标、虚拟滚动与零第三方依赖。
+
+</details>
+
+完整记录见 [`CHANGELOG.md`](./CHANGELOG.md)，各版本双语发布说明与安装包见 [GitHub Releases](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases)。
 
 ---
 
