@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
 const MAX_CONVERSATIONS = 2000;
 const MAX_RECENT = 30;
 const MAX_DIR_ENTRIES = 5000;
@@ -43,7 +44,16 @@ function realpathCached(p) {
   if (cached && now - cached.ts < REALPATH_TTL_MS) {
     return cached.real;
   }
-  const real = fs.realpathSync(p);
+  let real;
+  if (IS_MAC && typeof fs.realpathSync.native === 'function') {
+    try {
+      real = fs.realpathSync.native(p);
+    } catch {
+      real = fs.realpathSync(p);
+    }
+  } else {
+    real = fs.realpathSync(p);
+  }
   realPathCache.set(key, { real, ts: now });
   if (realPathCache.size > 500) {
     for (const [k, v] of realPathCache) {
@@ -51,6 +61,20 @@ function realpathCached(p) {
     }
   }
   return real;
+}
+
+export function canonicalizeDarwinCase(normPath) {
+  if (!IS_MAC || !normPath) return normPath;
+  try {
+    const fn = typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native : fs.realpathSync;
+    const real = normalizeWinPath(fn(normPath));
+    if (real && real.toLowerCase() === normPath.toLowerCase()) {
+      return real;
+    }
+  } catch {
+    // keep normPath as-is
+  }
+  return normPath;
 }
 
 const ZH_COLLATOR = new Intl.Collator('zh-CN', {
@@ -76,24 +100,68 @@ export const IGNORED_NAMES = new Set([
   'system volume information',
 ]);
 
-export function normalizeWinPath(input) {
+export function normalizePathForPlatform(input, platform = process.platform) {
   if (typeof input !== 'string') return '';
+  const isWin = platform === 'win32';
   let trimmed = input.trim();
   if (!trimmed || trimmed.includes('\0')) return '';
-  if (IS_WIN && /^[a-zA-Z]:$/.test(trimmed)) {
-    trimmed = `${trimmed}\\`;
+  if (trimmed === '~') {
+    trimmed = os.homedir();
+  } else if (trimmed.startsWith('~/') || (isWin && trimmed.startsWith('~\\'))) {
+    const pMod = isWin ? path.win32 : path.posix;
+    trimmed = pMod.join(os.homedir(), trimmed.slice(2));
   }
-  let resolved = path.resolve(trimmed);
-  if (IS_WIN) {
+  if (isWin) {
+    if (/^[a-zA-Z]:$/.test(trimmed)) {
+      trimmed = `${trimmed}\\`;
+    }
+    let resolved = path.win32.resolve(trimmed);
     resolved = resolved.replace(/^([a-z]):/, (_, d) => `${d.toUpperCase()}:`);
     if (/^[A-Z]:\\+$/.test(resolved)) {
       return `${resolved.slice(0, 2)}\\`;
     }
-    resolved = resolved.replace(/[\\/]+$/, '');
-  } else if (resolved.length > 1) {
+    return resolved.replace(/[\\/]+$/, '');
+  }
+  let resolved = path.posix.resolve(trimmed);
+  if (resolved.length > 1) {
     resolved = resolved.replace(/\/+$/, '');
   }
   return resolved;
+}
+
+export function normalizeWinPath(input) {
+  return normalizePathForPlatform(input, process.platform);
+}
+
+export function cleanUserPathInput(raw, platform = process.platform) {
+  if (typeof raw !== 'string') return '';
+  let s = raw.trim();
+  if (!s || s.includes('\0')) return '';
+  if (
+    s.length >= 2 &&
+    ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")))
+  ) {
+    s = s.slice(1, -1).trim();
+  }
+  if (!s) return '';
+  if (s.toLowerCase().startsWith('file://')) {
+    return fromFileUri(s);
+  }
+  const norm = normalizePathForPlatform(s, platform);
+  if (
+    platform !== 'win32' &&
+    platform === process.platform &&
+    norm &&
+    !isExistingDirectory(norm) &&
+    /\\[ '"()&;$]/.test(s)
+  ) {
+    const unescaped = s.replace(/\\([ '"()&;$])/g, '$1');
+    const normUnescaped = normalizePathForPlatform(unescaped, platform);
+    if (normUnescaped && isExistingDirectory(normUnescaped)) {
+      return normUnescaped;
+    }
+  }
+  return norm;
 }
 
 export function toPathKey(p) {
@@ -148,28 +216,41 @@ export function isWithinRoot(target, root) {
   const normTarget = normalizeWinPath(target);
   const normRoot = normalizeWinPath(root);
   if (!normTarget || !normRoot) return false;
-  if (IS_WIN ? normTarget.toLowerCase() === normRoot.toLowerCase() : normTarget === normRoot) {
+  const caseInsensitive = IS_WIN || IS_MAC;
+  const cmp = (p) => (caseInsensitive ? p.toLowerCase() : p);
+  if (cmp(normTarget) === cmp(normRoot)) {
     return true;
   }
 
-  const relLex = path.relative(
-    IS_WIN ? normRoot.toLowerCase() : normRoot,
-    IS_WIN ? normTarget.toLowerCase() : normTarget,
-  );
-  if (!isRelativeInside(relLex)) return false;
+  const relLex = path.relative(cmp(normRoot), cmp(normTarget));
+  const lexInside = isRelativeInside(relLex);
+
+  let realRoot;
+  try {
+    realRoot = normalizeWinPath(realpathCached(normRoot));
+  } catch {
+    return false;
+  }
 
   try {
-    const realRoot = normalizeWinPath(realpathCached(normRoot));
     const realTarget = normalizeWinPath(realpathCached(normTarget));
-    const relReal = path.relative(
-      IS_WIN ? realRoot.toLowerCase() : realRoot,
-      IS_WIN ? realTarget.toLowerCase() : realTarget,
-    );
-    if (!isRelativeInside(relReal)) return false;
+    const relReal = path.relative(cmp(realRoot), cmp(realTarget));
+    return isRelativeInside(relReal);
   } catch {
     // Target may not exist yet or may be a broken symlink
+    if (!lexInside) return false;
+    try {
+      const parentDir = path.dirname(normTarget);
+      if (parentDir && parentDir !== normTarget) {
+        const realParent = normalizeWinPath(realpathCached(parentDir));
+        const relParent = path.relative(cmp(realRoot), cmp(realParent));
+        return isRelativeInside(relParent);
+      }
+    } catch {
+      // parent also does not exist
+    }
+    return lexInside;
   }
-  return true;
 }
 
 export function safeFileUrl(absPath) {
@@ -197,8 +278,8 @@ function isIgnoredName(name) {
   return IGNORED_NAMES.has(name.toLowerCase());
 }
 
-function isHiddenName(name) {
-  return name.startsWith('.');
+export function isHiddenName(name) {
+  return name.startsWith('.') || name === 'Icon\r';
 }
 
 function toPosixRelPath(workspaceRoot, absPath) {
@@ -207,15 +288,39 @@ function toPosixRelPath(workspaceRoot, absPath) {
   return rel.split(path.sep).join('/');
 }
 
-function isTrivialFallbackDir(dirPath) {
-  const key = toPathKey(dirPath);
-  const homeKey = toPathKey(os.homedir());
-  if (key === homeKey) return true;
-  if (IS_WIN) {
+const POSIX_TRIVIAL_DIRS = new Set([
+  '/',
+  '/tmp',
+  '/private/tmp',
+  '/var',
+  '/private/var',
+  '/Applications',
+  '/System',
+  '/Library',
+  '/usr',
+  '/bin',
+  '/sbin',
+  '/etc',
+  '/private/etc',
+]);
+
+export function isTrivialFallbackDir(dirPath, platform = process.platform) {
+  if (!dirPath) return true;
+  const isWin = platform === 'win32';
+  const norm = normalizePathForPlatform(dirPath, platform);
+  if (!norm) return true;
+  const cmp = (p) => (isWin ? p.toLowerCase() : p);
+  const key = cmp(norm);
+  const homeNorm = normalizePathForPlatform(os.homedir(), platform);
+  if (homeNorm && key === cmp(homeNorm)) return true;
+  if (isWin) {
     const winDir = process.env.SystemRoot || 'C:\\Windows';
-    if (key === toPathKey(path.join(winDir, 'System32'))) return true;
-    if (key === toPathKey(winDir)) return true;
+    if (key === cmp(normalizePathForPlatform(path.win32.join(winDir, 'System32'), 'win32'))) return true;
+    if (key === cmp(normalizePathForPlatform(winDir, 'win32'))) return true;
+    return false;
   }
+  if (POSIX_TRIVIAL_DIRS.has(norm)) return true;
+  if (platform === 'darwin' && /\.app\/Contents(?:\/|$)/i.test(norm)) return true;
   return false;
 }
 
@@ -273,9 +378,15 @@ function findAgentApiExecutable() {
   const posixCandidates = [
     path.join(agyBinDir, 'agentapi'),
     process.platform === 'darwin' ? '/Applications/Antigravity.app/Contents/Resources/bin/language_server' : null,
+    process.platform === 'darwin' ? path.join(os.homedir(), 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'bin', 'language_server') : null,
   ].filter(Boolean);
   for (const cand of posixCandidates) {
-    if (fs.existsSync(cand)) return { exe: cand, useCmd: false };
+    try {
+      fs.accessSync(cand, fs.constants.X_OK);
+      return { exe: cand, useCmd: false };
+    } catch {
+      // not present or not executable
+    }
   }
   return null;
 }
@@ -507,7 +618,10 @@ export class WorkspaceRegistry {
     if (!isSafeConversationId(conversationId) || !Array.isArray(workspacePaths) || workspacePaths.length === 0) {
       return false;
     }
-    const valid = workspacePaths.map(normalizeWinPath).filter((p) => p && isExistingDirectory(p));
+    const valid = workspacePaths
+      .map(normalizeWinPath)
+      .filter((p) => p && isExistingDirectory(p))
+      .map(canonicalizeDarwinCase);
     if (valid.length === 0) return false;
 
     const now = Date.now();
@@ -563,10 +677,11 @@ export class WorkspaceRegistry {
   }
 
   addManualWorkspace(dirPath) {
-    const norm = normalizeWinPath(dirPath);
-    if (!norm || !isExistingDirectory(norm)) {
+    const cleaned = cleanUserPathInput(dirPath);
+    if (!cleaned || !isExistingDirectory(cleaned)) {
       throw new Error(`Directory does not exist or cannot be accessed: ${dirPath}`);
     }
+    const norm = canonicalizeDarwinCase(cleaned);
     invalidatePathCaches(norm);
     const now = Date.now();
     const key = toPathKey(norm);
@@ -1183,8 +1298,8 @@ export async function listDirectory(workspaceRoot, dirPath, showHidden = false) 
 }
 
 function scoreMatch(entry, qLower, tokens) {
-  const nameLower = entry.name.toLowerCase();
-  const relLower = entry.relPath.toLowerCase();
+  const nameLower = entry.name.normalize('NFC').toLowerCase();
+  const relLower = entry.relPath.normalize('NFC').toLowerCase();
 
   if (nameLower === qLower) return 100;
   if (nameLower.startsWith(qLower)) return 80;
@@ -1227,7 +1342,7 @@ export async function searchFiles(workspaceRoot, query, showHidden = false, maxR
   }
 
   const limit = Math.max(1, Math.min(Number(maxResults) || 250, 500));
-  const qLower = q.toLowerCase();
+  const qLower = q.normalize('NFC').toLowerCase();
   const tokens = qLower.split(/\s+/).filter(Boolean);
 
   const visitedRealDirs = new Set();

@@ -10,7 +10,9 @@ import {
   revealInExplorer,
 } from './actions.mjs';
 import {
+  canonicalizeDarwinCase,
   checkDirectoriesChanged,
+  cleanUserPathInput,
   isExistingDirectory,
   listDirectory,
   normalizeWinPath,
@@ -20,7 +22,7 @@ import {
 } from './workspace.mjs';
 
 const APP_URI = 'ui://quick-files/app.html';
-const SERVER_INFO = { name: 'quick-files', version: '1.6.1' };
+const SERVER_INFO = { name: 'quick-files', version: '1.6.2' };
 
 function parseCliArgs(argv) {
   let pluginRoot = process.env.PLUGIN_ROOT?.trim() || '';
@@ -264,7 +266,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'qf_open_default',
     title: 'Open with default application',
-    description: 'Open the target file with the OS default application (triggers Open With dialog when unassociated on Windows; UI-only).',
+    description: 'Open the target file with the OS default application on macOS, Windows, or Linux (triggers Open With dialog when unassociated on Windows; UI-only).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -383,6 +385,7 @@ async function resolveContextWithDiag(args, metaHints, toolName) {
     cwd: process.cwd(),
   });
   ctx.convSwitchEpoch = convSwitchEpoch;
+  ctx.platform = process.platform;
   writeContextDiag({
     tool: toolName,
     clientCapabilitiesKeys: Object.keys(clientCapabilities || {}),
@@ -521,10 +524,11 @@ async function handleToolCall(name, args, metaHints) {
     }
 
     case 'qf_select_workspace': {
-      const normPath = normalizeWinPath(args.path);
-      if (!normPath || !isExistingDirectory(normPath)) {
+      const cleaned = cleanUserPathInput(args.path);
+      if (!cleaned || !isExistingDirectory(cleaned)) {
         throw new Error(`Directory does not exist or cannot be accessed: ${args.path}`);
       }
+      const normPath = canonicalizeDarwinCase(cleaned);
       const convId = args.conversationId || metaHints.conversationId || null;
       const boundConversation = convId
         ? registry.recordConversationWorkspace(convId, [normPath], { overwrite: false })
@@ -532,7 +536,7 @@ async function handleToolCall(name, args, metaHints) {
       const workspace = {
         path: normPath,
         pathKey: toPathKey(normPath),
-        name: normPath.split(/[\\/]/).filter(Boolean).pop() || normPath,
+        name: path.basename(normPath) || normPath,
         source: boundConversation ? 'conversation' : 'recent',
         lastUsedAt: Date.now(),
       };

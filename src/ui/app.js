@@ -59,14 +59,14 @@
   function iconKeyForEntry(entry, isExpanded) {
     if (entry.isDir) return isExpanded ? 'folderOpen' : 'folder';
     const ext = (entry.ext || '').toLowerCase();
-    if (['.doc', '.docx', '.docm', '.dotx', '.rtf', '.odt', '.wps'].includes(ext)) return 'word';
+    if (['.doc', '.docx', '.docm', '.dotx', '.rtf', '.odt', '.wps', '.pages'].includes(ext)) return 'word';
     if (['.ppt', '.pptx', '.pptm', '.potx', '.ppsx', '.odp', '.dps', '.key'].includes(ext)) return 'ppt';
-    if (['.xls', '.xlsx', '.xlsm', '.xlsb', '.ods', '.et'].includes(ext)) return 'excel';
+    if (['.xls', '.xlsx', '.xlsm', '.xlsb', '.ods', '.et', '.numbers'].includes(ext)) return 'excel';
     if (ext === '.csv' || ext === '.tsv') return 'csv';
     if (ext === '.pdf') return 'pdf';
     if (['.tex', '.bib', '.cls', '.sty'].includes(ext)) return 'tex';
     if (ext === '.ipynb') return 'notebook';
-    if (['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz', '.tgz'].includes(ext)) return 'archive';
+    if (['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz', '.tgz', '.dmg', '.pkg'].includes(ext)) return 'archive';
     if (['.mat', '.npy', '.npz', '.h5', '.hdf5', '.parquet', '.pkl', '.pt', '.pth', '.onnx', '.db', '.sqlite', '.sqlite3'].includes(ext)) return 'data';
     if (['.txt', '.log', '.ini', '.cfg', '.conf', '.env'].includes(ext)) return 'text';
     if (ext === '.html' || ext === '.htm' || ext === '.xml' || ext === '.vue' || ext === '.svelte') return 'html';
@@ -74,9 +74,9 @@
     if (ext === '.json' || ext === '.jsonc' || ext === '.jsonl' || ext === '.yaml' || ext === '.yml' || ext === '.toml') return 'json';
     if (ext === '.md' || ext === '.markdown' || ext === '.mdx') return 'md';
     if (ext === '.py' || ext === '.pyw') return 'py';
-    if (['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx', '.go', '.rs', '.java', '.kt', '.c', '.h', '.cpp', '.hpp', '.cs', '.php', '.rb', '.sh', '.ps1', '.sql'].includes(ext)) return 'code';
-    if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif'].includes(ext)) return 'image';
-    if (['.mp4', '.webm', '.mov', '.mp3', '.wav', '.ogg', '.m4a', '.flac'].includes(ext)) return 'media';
+    if (['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx', '.go', '.rs', '.java', '.kt', '.c', '.h', '.cpp', '.hpp', '.cs', '.php', '.rb', '.sh', '.zsh', '.bash', '.fish', '.command', '.swift', '.m', '.mm', '.plist', '.ps1', '.sql'].includes(ext)) return 'code';
+    if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif', '.heic', '.heif', '.tiff', '.tif'].includes(ext)) return 'image';
+    if (['.mp4', '.webm', '.mov', '.m4v', '.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aiff', '.aac', '.caf'].includes(ext)) return 'media';
     return 'file';
   }
 
@@ -116,11 +116,21 @@
     if (!entry || !entry.absPath) return null;
     const isWinAbs = isWinStylePath(entry.absPath);
     const sep = isWinAbs ? '\\' : '/';
-    const norm = isWinAbs ? entry.absPath.replace(/\//g, '\\').replace(/\\+$/, '') : entry.absPath.replace(/\/+$/, '');
-    let wsNorm = (workspaceRoot || '').replace(isWinAbs ? /\//g : /\\/g, sep).replace(/[\\/]+$/, '');
+    const norm = isWinAbs
+      ? entry.absPath.replace(/\//g, '\\').replace(/\\+$/, '')
+      : (entry.absPath.length > 1 ? entry.absPath.replace(/\/+$/, '') : entry.absPath);
+    let wsNorm = isWinAbs
+      ? (workspaceRoot || '').replace(/\//g, '\\').replace(/\\+$/, '')
+      : ((workspaceRoot || '').length > 1 ? (workspaceRoot || '').replace(/\/+$/, '') : (workspaceRoot || ''));
     if (isWinAbs && /^[a-zA-Z]:$/.test(wsNorm)) wsNorm += '\\';
     const idx = norm.lastIndexOf(sep);
-    if (idx <= 0) return null;
+    if (idx < 0) return null;
+    if (!isWinAbs && idx === 0) {
+      const parentKey = '/';
+      const wsKey = toPathKeyClient(wsNorm);
+      return parentKey === wsKey ? null : parentKey;
+    }
+    if (idx === 0) return null;
     let parent = norm.slice(0, idx);
     if (isWinAbs && /^[a-zA-Z]:$/.test(parent)) parent += '\\';
     const parentKey = toPathKeyClient(parent);
@@ -172,7 +182,7 @@
       treeAria: '工作区文件列表',
       pickFolderItem: '选择本地文件夹…',
       manualPathItem: '手动输入路径…',
-      manualPathPlaceholder: '例如 E:\\我的项目',
+      manualPathPlaceholder: () => (state.platform === 'win32' ? '例如 E:\\我的项目' : '例如 ~/Projects/MyApp'),
       confirm: '确定',
       parentUnselected: ({ name }) => `已取消父文件夹「${name}」的选中`,
       selectedCount: ({ count }) => `已选 ${count} 项`,
@@ -215,7 +225,7 @@
       unstagedMany: ({ count }) => `已取消 @ ${count} 项`,
       clearedStaged: '已清空当前对话的 @ 附加项',
       syncedStaged: '已同步当前对话的 @ 列表',
-      revealedOk: '已在资源管理器中定位',
+      revealedOk: () => (isMac() ? '已在访达中显示' : '已在资源管理器中定位'),
       revealFailed: ({ msg }) => `打开位置失败：${msg}`,
       openingFile: ({ name }) => `正在打开 ${name}...`,
       openedFile: ({ name }) => `已用默认程序打开 ${name}`,
@@ -231,7 +241,7 @@
       ctxCopyMany: ({ count }) => `复制完整路径 (${count})`,
       ctxCancelMulti: '取消多选',
       ctxOpenDefault: '用默认方式打开',
-      ctxReveal: '打开文件所在位置',
+      ctxReveal: () => (isMac() ? '在访达中显示' : '打开文件所在位置'),
       ctxCopy: '复制完整路径',
       removedWs: ({ name }) => `已从列表移除 ${name}`,
       removeWsFailed: ({ msg }) => `移除失败：${msg}`,
@@ -276,7 +286,7 @@
       treeAria: 'Workspace files',
       pickFolderItem: 'Select local folder…',
       manualPathItem: 'Enter path manually…',
-      manualPathPlaceholder: 'e.g. D:\\Projects\\MyApp',
+      manualPathPlaceholder: () => (state.platform === 'win32' ? 'e.g. D:\\Projects\\MyApp' : 'e.g. ~/Projects/MyApp'),
       confirm: 'OK',
       parentUnselected: ({ name }) => `Unselected parent folder "${name}"`,
       selectedCount: ({ count }) => `${count} selected`,
@@ -319,7 +329,7 @@
       unstagedMany: ({ count }) => `Removed ${count} items`,
       clearedStaged: 'Cleared @ items for this chat',
       syncedStaged: 'Synced @ items for this chat',
-      revealedOk: 'Revealed in file manager',
+      revealedOk: () => (isMac() ? 'Revealed in Finder' : 'Revealed in file manager'),
       revealFailed: ({ msg }) => `Reveal failed: ${msg}`,
       openingFile: ({ name }) => `Opening ${name}...`,
       openedFile: ({ name }) => `Opened ${name}`,
@@ -335,7 +345,7 @@
       ctxCopyMany: ({ count }) => `Copy full paths (${count})`,
       ctxCancelMulti: 'Exit multi-select',
       ctxOpenDefault: 'Open with default app',
-      ctxReveal: 'Show in folder',
+      ctxReveal: () => (isMac() ? 'Reveal in Finder' : 'Show in folder'),
       ctxCopy: 'Copy full path',
       removedWs: ({ name }) => `Removed ${name} from list`,
       removeWsFailed: ({ msg }) => `Remove failed: ${msg}`,
@@ -365,6 +375,39 @@
     return raw.startsWith('zh') ? 'zh' : 'en';
   }
 
+  function detectClientPlatform() {
+    try {
+      const p = String(
+        (typeof navigator !== 'undefined' && (
+          navigator.userAgentData?.platform ||
+          navigator.platform ||
+          navigator.userAgent
+        )) || '',
+      ).toLowerCase();
+      if (p.includes('mac') || p.includes('darwin')) return 'darwin';
+      if (p.includes('win')) return 'win32';
+      if (p.includes('linux')) return 'linux';
+    } catch {
+      // ignore
+    }
+    return 'win32';
+  }
+
+  function isMac() {
+    return state.platform === 'darwin';
+  }
+
+  function isPrimaryMod(e) {
+    return isMac() ? Boolean(e.metaKey && !e.ctrlKey) : Boolean(e.ctrlKey || e.metaKey);
+  }
+
+  function applyServerPlatform(p) {
+    if (p !== 'darwin' && p !== 'win32' && p !== 'linux') return;
+    if (state.platform === p) return;
+    state.platform = p;
+    applyStaticLocale();
+  }
+
   function errorFromToolResult(result, fallback) {
     if (result && Array.isArray(result.content)) {
       const msg = result.content.map((c) => c?.text || '').filter(Boolean).join('\n').trim();
@@ -373,10 +416,11 @@
     return fallback || t('opFailed');
   }
 
-  const app = new McpAppClient({ name: 'Quick Files', version: '1.6.1' }, {});
+  const app = new McpAppClient({ name: 'Quick Files', version: '1.6.2' }, {});
 
   const state = {
     lang: detectLang(),
+    platform: detectClientPlatform(),
     theme: 'light',
     hostCaps: {},
     workspaceRoot: null,
@@ -579,8 +623,8 @@
     }
   }
 
-  async function callTool(name, args = {}) {
-    const res = await app.callServerTool({ name, arguments: args });
+  async function callTool(name, args = {}, timeoutMs = 30000) {
+    const res = await app.callServerTool({ name, arguments: args }, timeoutMs);
     if (res && res.isError) {
       throw new Error(errorFromToolResult(res, `${name} failed`));
     }
@@ -615,8 +659,8 @@
   }
 
   function appendHighlightedText(container, text, query) {
-    const raw = String(text ?? '');
-    const q = String(query ?? '').trim();
+    const raw = String(text ?? '').normalize('NFC');
+    const q = String(query ?? '').trim().normalize('NFC');
     if (!q) {
       container.textContent = raw;
       return;
@@ -677,7 +721,7 @@
 
   function pathPrefixForDir(dirKey) {
     if (!dirKey) return '';
-    const isWin = isWinStylePath(dirKey) || dirKey.includes('\\');
+    const isWin = isWinStylePath(dirKey);
     const sep = isWin ? '\\' : '/';
     return dirKey.endsWith(sep) ? dirKey : `${dirKey}${sep}`;
   }
@@ -879,7 +923,7 @@
   function pruneDeletedFromSelection(dirKey, freshEntries) {
     if (state.selected.size === 0) return;
     const prefix = pathPrefixForDir(dirKey);
-    const isWin = isWinStylePath(dirKey) || dirKey.includes('\\');
+    const isWin = isWinStylePath(dirKey);
     const normName = (n) => (isWin ? n.toLowerCase() : n);
     const freshNames = new Set(freshEntries.map((e) => normName(e.name)));
     const sep = isWin ? '\\' : '/';
@@ -899,7 +943,7 @@
 
   function pruneDeletedSubdirs(dirKey, freshEntries) {
     const prefix = pathPrefixForDir(dirKey);
-    const isWin = isWinStylePath(dirKey) || dirKey.includes('\\');
+    const isWin = isWinStylePath(dirKey);
     const normName = (n) => (isWin ? n.toLowerCase() : n);
     const freshDirNames = new Set(freshEntries.filter((e) => e.isDir).map((e) => normName(e.name)));
     const sep = isWin ? '\\' : '/';
@@ -1030,16 +1074,22 @@
 
     const isWinAbs = isWinStylePath(entry.absPath);
     const sep = isWinAbs ? '\\' : '/';
-    const normEntry = entry.absPath.replace(isWinAbs ? /\//g : /\\/g, sep).replace(/[\\/]+$/, '');
+    const normEntry = isWinAbs
+      ? entry.absPath.replace(/\//g, '\\').replace(/\\+$/, '')
+      : (entry.absPath.length > 1 ? entry.absPath.replace(/\/+$/, '') : entry.absPath);
     const entryKey = toPathKeyClient(normEntry);
-    let wsNorm = state.workspaceRoot.replace(isWinAbs ? /\//g : /\\/g, sep).replace(/[\\/]+$/, '');
+    let wsNorm = isWinAbs
+      ? state.workspaceRoot.replace(/\//g, '\\').replace(/\\+$/, '')
+      : (state.workspaceRoot.length > 1 ? state.workspaceRoot.replace(/\/+$/, '') : state.workspaceRoot);
     if (isWinAbs && /^[a-zA-Z]:$/.test(wsNorm)) wsNorm += '\\';
     const wsLower = toPathKeyClient(wsNorm);
 
     if (entryKey !== wsLower && !isDescendantKey(entryKey, wsLower)) {
       const ownerWs = state.workspaces.find((w) => {
         if (!w || !w.path) return false;
-        let wNorm = w.path.replace(isWinAbs ? /\//g : /\\/g, sep).replace(/[\\/]+$/, '');
+        let wNorm = isWinAbs
+          ? w.path.replace(/\//g, '\\').replace(/\\+$/, '')
+          : (w.path.length > 1 ? w.path.replace(/\/+$/, '') : w.path);
         if (isWinAbs && /^[a-zA-Z]:$/.test(wNorm)) wNorm += '\\';
         const wKey = toPathKeyClient(wNorm);
         return entryKey === wKey || isDescendantKey(entryKey, wKey);
@@ -1084,13 +1134,20 @@
     let cur = normEntry;
     while (true) {
       const idx = cur.lastIndexOf(sep);
-      if (idx <= 0) break;
-      let parent = cur.slice(0, idx);
-      if (isWinAbs && /^[a-zA-Z]:$/.test(parent)) parent += '\\';
+      if (idx < 0) break;
+      let parent;
+      if (idx === 0) {
+        if (isWinAbs) break;
+        parent = '/';
+      } else {
+        parent = cur.slice(0, idx);
+        if (isWinAbs && /^[a-zA-Z]:$/.test(parent)) parent += '\\';
+      }
       const parentKey = toPathKeyClient(parent);
       if (parentKey === wsLower) break;
       if (!isDescendantKey(parentKey, wsLower)) break;
       ancestors.push({ path: parent, key: parentKey });
+      if (parent === '/') break;
       cur = parent;
     }
     ancestors.reverse();
@@ -1141,10 +1198,10 @@
       }
       renderTree();
 
-      const relParts = String(entry.relPath || '').split(/[\\/]/).filter(Boolean);
+      const relParts = String(entry.relPath || '').split(isWinAbs ? /[\\/]/ : '/').filter(Boolean);
       const looksHiddenOrIgnored =
         Boolean(entry.isHidden || entry.isIgnored) ||
-        relParts.some((seg) => seg.startsWith('.') || IGNORED_DIR_NAMES.has(seg.toLowerCase()));
+        relParts.some((seg) => seg.startsWith('.') || seg === 'Icon\r' || IGNORED_DIR_NAMES.has(seg.toLowerCase()));
       const directParentKey = ancestors.length > 0 ? ancestors[ancestors.length - 1].key : wsLower;
       if (targetNotFound) {
         showToast(t('fileNotFound'), 2400);
@@ -1865,12 +1922,16 @@
   function handleRowClick(e, entry, kind) {
     const key = entry.pathKey;
 
-    if (e.shiftKey) {
-      handleRangeSelect(key, { additive: e.ctrlKey || e.metaKey || state.multiSelectMode });
+    if (isMac() && e.ctrlKey && !e.metaKey) {
       return;
     }
 
-    if (e.ctrlKey || e.metaKey) {
+    if (e.shiftKey) {
+      handleRangeSelect(key, { additive: isPrimaryMod(e) || state.multiSelectMode });
+      return;
+    }
+
+    if (isPrimaryMod(e)) {
       toggleEntrySelection(entry, { explicitMulti: true });
       return;
     }
@@ -1919,10 +1980,10 @@
     if (typeof absPath !== 'string' || !absPath.trim()) return null;
     const isWin = isWinStylePath(absPath);
     const sep = isWin ? '\\' : '/';
-    let norm = absPath.replace(isWin ? /\//g : /\\/g, sep);
+    let norm = isWin ? absPath.replace(/\//g, '\\') : absPath;
     if (isWin && /^[a-zA-Z]:\\+$/.test(norm)) return null;
     if (!isWin && /^\/+$/.test(norm)) return null;
-    norm = norm.replace(/[\\/]+$/, '');
+    norm = isWin ? norm.replace(/\\+$/, '') : norm.replace(/\/+$/, '');
     const idx = norm.lastIndexOf(sep);
     if (idx < 0) return null;
     if (idx === 0) return isWin ? null : '/';
@@ -2750,6 +2811,7 @@
   function closeContextMenu() {
     dom.ctxMenu.classList.remove('open');
     state.menuTargetKeys = [];
+    state.treePointerDown = false;
     if (hasPendingQuietUpdates()) {
       scheduleDeferredFlush();
     }
@@ -2782,6 +2844,7 @@
         showHidden: state.showHidden,
       });
       if (mySeq !== state.wsMutateSeq) return;
+      applyServerPlatform(res.platform);
       if (Array.isArray(res.workspaces)) {
         state.workspaces = res.workspaces;
       }
@@ -2952,7 +3015,7 @@
         initialPath: state.workspaceRoot || '',
         showHidden: state.showHidden,
         locale: state.lang,
-      });
+      }, 300000);
       if (res.unsupported) {
         showToast(t('pickerUnsupported'), 2800);
         return;
@@ -3168,6 +3231,7 @@
       const reqWsMutateSeq = state.wsMutateSeq;
       const ctx = await callTool('qf_get_context', reqArgs);
       if (reqWsMutateSeq !== state.wsMutateSeq) return;
+      applyServerPlatform(ctx.platform);
       const list = Array.isArray(ctx.workspaces) ? ctx.workspaces : [];
       const prevWsSig = state.workspaces.map((w) => w.pathKey || w.path).join('|');
       const nextWsSig = list.map((w) => w.pathKey || w.path).join('|');
@@ -3576,6 +3640,9 @@
     }
   });
   dom.tree.addEventListener('click', (e) => {
+    if (isMac() && e.ctrlKey && !e.metaKey) {
+      return;
+    }
     const menuWasOpen = dom.ctxMenu.classList.contains('open') || dom.wsMenu.classList.contains('open');
     if (menuWasOpen) {
       closeContextMenu();
@@ -3764,12 +3831,12 @@
     }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     const isTyping = tag === 'input' || tag === 'textarea';
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !isTyping) {
+    if (isPrimaryMod(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !isTyping) {
       if (getAllSelectableLeafRows().length > 0) {
         e.preventDefault();
         selectAllVisible();
       }
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    } else if (isPrimaryMod(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       dom.searchInput.focus();
       dom.searchInput.select();
@@ -3964,6 +4031,7 @@
     closeContextMenu();
     const data = extractStructured(result);
     if (data && (Array.isArray(data.workspaces) || data.activeWorkspace)) {
+      applyServerPlatform(data.platform);
       const incomingConv = data.currentConversationId || null;
       const convChanged = Boolean(incomingConv && state.currentConversationId && incomingConv !== state.currentConversationId);
       const active = data.activeWorkspace || null;

@@ -2,7 +2,7 @@
 
 <p align="left">
   <strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a>
-  &nbsp;·&nbsp; <code>v1.6.1</code>
+  &nbsp;·&nbsp; <code>v1.6.2</code>
   &nbsp;·&nbsp; <a href="./LICENSE">MIT License</a>
   &nbsp;·&nbsp; Zero Dependencies
   &nbsp;·&nbsp; <a href="./SECURITY.md">Security</a>
@@ -58,6 +58,7 @@ A zero-dependency **MCP App** plugin for **Google Antigravity** that upgrades th
 
 ### Prerequisites
 - **Node.js** 18+ installed and available on your system `PATH` (`node -v`).
+  - *macOS tip*: If Node.js is installed via Homebrew/nvm and Antigravity cannot find it from Finder launch, verify `node` is linked into a standard PATH location (e.g., `/opt/homebrew/bin/node` or `/usr/local/bin/node`). Accessing protected folders such as Desktop/Documents/Downloads for the first time may prompt macOS privacy permission.
 
 ### Option 1: One-Line `agy` CLI Install (Recommended)
 
@@ -67,17 +68,17 @@ agy plugin install https://github.com/hexin1997/antigravity-sidebar-quick-files.
 
 ### Option 2: Download Release ZIP & Ask Antigravity AI to Install
 
-1. Download **`quick-files-v1.6.1.zip`** from the [Latest Release](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest).
+1. Download **`quick-files-v1.6.2.zip`** from the [Latest Release](https://github.com/hexin1997/antigravity-sidebar-quick-files/releases/latest).
 2. Send this prompt to Antigravity AI (replace with your downloaded file path):
 
-> Please install `<full path to quick-files-v1.6.1.zip>` as a global Antigravity plugin:
+> Please install `<full path to quick-files-v1.6.2.zip>` as a global Antigravity plugin:
 > 1. Extract its contents into `~/.gemini/config/plugins/quick-files/` (`%USERPROFILE%\.gemini\config\plugins\quick-files\` on Windows) so `plugin.json` sits directly inside that folder (no nested `quick-files/quick-files/`).
 > 2. Verify that Node.js is installed (`node -v`).
 > 3. Do not modify `config.json`.
 
 ### Option 3: Manual Extraction
 
-Extract the contents of `quick-files-v1.6.1.zip` directly into your global plugins directory:
+Extract the contents of `quick-files-v1.6.2.zip` directly into your global plugins directory:
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\quick-files\`
 - **macOS / Linux**: `~/.gemini/config/plugins/quick-files/`
 
@@ -114,7 +115,7 @@ Restart Antigravity (or refresh plugins), then click **`+` → Plugins → Quick
 | Platform | Support |
 | :--- | :--- |
 | **Windows** | Full support (native folder picker dialog, comma-safe `SHOpenFolderAndSelectItems` reveal, `ShellExecute` default-app open) |
-| **macOS** | Full support (case-sensitive paths, `osascript` native folder picker, `open -R` reveal, `pbcopy` clipboard) |
+| **macOS** | Full support (APFS case canonicalization & `/tmp` ↔ `/private/tmp`, NFD/NFC search, `⌘` shortcuts, zero-TCC `osascript` folder picker, `open -R` Reveal in Finder, UTF-8 `pbcopy` clipboard, POSIX `0755`/`0644` ZIP) |
 | **Linux** | Browse (case-sensitive paths), `@` add, default-app open, reveal in file manager, copy full path (requires `xclip`); use auto-tracking or "Enter path manually…" for adding folders |
 
 ---
@@ -123,12 +124,13 @@ Restart Antigravity (or refresh plugins), then click **`+` → Plugins → Quick
 
 | Key | Action |
 | :--- | :--- |
-| `Ctrl+F` / `/` | Focus search box (`Esc` clears active filter) |
+| `Ctrl+F` / `⌘+F` / `/` | Focus search box (`Esc` clears active filter) |
 | `↑` / `↓` | Move focus (`O(1)` index jump); `Shift+↑` / `Shift+↓` range select |
 | `←` / `→` | Collapse / jump to parent folder, or expand folder |
 | `Enter` | Expand folder, or open file with OS default app |
 | `Space` | Toggle `@` stage state for the selected item |
-| `Ctrl+A` | Select all visible items |
+| `Ctrl+A` / `⌘+A` | Select all visible items |
+| `Ctrl+Click` / `⌘+Click` | Toggle multi-select (`Control+Click` remains native right-click on macOS) |
 | `Esc` | Close menus / clear selection and exit multi-select |
 
 ---
@@ -158,14 +160,15 @@ node scripts/build.mjs
 
 ## Changelog
 
-### v1.6.1 (2026-12-31)
-- **Handle-free automatic directory refresh**: Silently detects file/folder additions, deletions, and renames (including case-only renames on Windows) across the workspace root, expanded subfolders, and search results (~0.5s background cadence plus immediate checks on hover/focus) without `fs.watch()` handles that lock folders on Windows.
-- **Anti-misclick interaction freeze**: Defers background tree updates while pressing a row (`pointerdown`), during the `400ms` double-click grace window after `pointerup`, and while the right-click context menu is open.
-- **Fixes**: Removed abrupt full-refresh triggers on `window.focus` that could shift rows mid-click, added instant ghost-row cleanup on missing-file (`ENOENT`) errors, and fixed a rendering omission when an expanded subfolder is deleted and auto-collapsed.
+### v1.6.2 (2027-01-03)
+- **Clean macOS adaptation**: Zero-TCC `osascript` (`on run argv`) folder picker, reliable Finder reveal (`open -R`) and default-app launch (`open` with `-10814` unassociated error handling), UTF-8 safe `pbcopy`, native macOS fonts & Apple file icons, trackpad `overscroll-behavior: contain`, platform-aware labels (`Reveal in Finder`, `~/Projects/MyApp`), and proper `⌘` shortcuts (preserving `Control+Click` and Emacs `Ctrl+F`).
+- **macOS filesystem & path fixes**: APFS `realpathSync.native` canonicalization and `/tmp` ↔ `/private/tmp` containment safety, NFC/NFD search matching & highlighting, POSIX root `/` & backslash-in-filename safety, hiding `Icon\r` when hidden files are off, `~` / `file://` / quoted-path cleanup, expanded macOS fallback exclusions, and executable-bit `agentapi` detection.
+- **Packaging polish**: Added `#!/usr/bin/env node` shebangs, normalized text files to LF, cleared `treePointerDown` on menu close, and packaged the release ZIP with Unix permissions (`0755`/`0644`).
 
 <details>
-<summary>Earlier releases (v1.6.0 · v1.5.6 · v1.5.4)</summary>
+<summary>Earlier releases (v1.6.1 · v1.6.0 · v1.5.6 · v1.5.4)</summary>
 
+- **v1.6.1 (2026-12-31)**: Handle-free automatic directory refresh (~0.5s cadence + hover/focus checks without `fs.watch()` folder locks), anti-misclick interaction freeze (`pointerdown`, `400ms` double-click grace, open context menu), instant ghost-row cleanup on `ENOENT`, and fixed deleted expanded subfolder collapse rendering.
 - **v1.6.0 (2026-12-29)**: Full English/Chinese UI localization (`hostContext.locale` / `navigator.language` + live switching), Marketplace-ready `plugin.json` schema and English metadata, English default `README.md` with `README.zh-CN.md`, added `SECURITY.md` and `CHANGELOG.md`, improved multi-select entry when only a folder is highlighted, and bilingual EN/ZH directory-not-found recovery.
 - **v1.5.6 (2026-12-27)**: Fixed fresh-install workspace dropdown closing during empty-workspace polling, improved ungrouped conversation binding and auto-detection of local `agentapi`, added empty-state manual path entry, replaced screenshots with sanitized `DemoProject` 16:9 showcase cards, and added Star callouts.
 - **v1.5.4 (2026-12-27)**: Initial public open-source release with auto workspace tracking, right-click `@` mentions, tri-state batch multi-select, default-app opening, Explorer/Finder reveal, search highlighting, SVG file icons, virtual scrolling, and zero third-party dependencies.

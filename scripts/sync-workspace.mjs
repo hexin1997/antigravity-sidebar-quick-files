@@ -1,16 +1,38 @@
+#!/usr/bin/env node
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
 const MAX_CONVERSATIONS = 2000;
 const MAX_RECENT = 30;
+const POSIX_TRIVIAL_DIRS = new Set([
+  '/',
+  '/tmp',
+  '/private/tmp',
+  '/var',
+  '/private/var',
+  '/Applications',
+  '/System',
+  '/Library',
+  '/usr',
+  '/bin',
+  '/sbin',
+  '/etc',
+  '/private/etc',
+]);
 
 function normalizeWinPath(input) {
   if (typeof input !== 'string') return '';
   let trimmed = input.trim();
   if (!trimmed || trimmed.includes('\0')) return '';
+  if (trimmed === '~') {
+    trimmed = os.homedir();
+  } else if (trimmed.startsWith('~/') || (IS_WIN && trimmed.startsWith('~\\'))) {
+    trimmed = path.join(os.homedir(), trimmed.slice(2));
+  }
   if (IS_WIN && /^[a-zA-Z]:$/.test(trimmed)) {
     trimmed = `${trimmed}\\`;
   }
@@ -25,6 +47,34 @@ function normalizeWinPath(input) {
     resolved = resolved.replace(/\/+$/, '');
   }
   return resolved;
+}
+
+function fromFileUri(uri) {
+  if (typeof uri !== 'string' || !uri.trim()) return '';
+  let trimmed = uri.trim();
+  if (!trimmed.toLowerCase().startsWith('file://')) {
+    return normalizeWinPath(trimmed);
+  }
+  trimmed = trimmed.replace(/^file:\/\/(?:localhost)?\/([a-zA-Z])%3[aA](?=\/|$)/i, 'file:///$1:');
+  try {
+    return normalizeWinPath(fileURLToPath(trimmed));
+  } catch {
+    return '';
+  }
+}
+
+function canonicalizeDarwinCase(normPath) {
+  if (!IS_MAC || !normPath) return normPath;
+  try {
+    const fn = typeof fs.realpathSync.native === 'function' ? fs.realpathSync.native : fs.realpathSync;
+    const real = normalizeWinPath(fn(normPath));
+    if (real && real.toLowerCase() === normPath.toLowerCase()) {
+      return real;
+    }
+  } catch {
+    // ignore
+  }
+  return normPath;
 }
 
 function toPathKey(p) {
@@ -42,14 +92,19 @@ function isExistingDirectory(p) {
 
 function isTrivialFallbackDir(dirPath) {
   if (!dirPath) return true;
-  const key = toPathKey(dirPath);
+  const norm = normalizeWinPath(dirPath);
+  if (!norm) return true;
+  const key = toPathKey(norm);
   const homeKey = toPathKey(os.homedir());
   if (key === homeKey) return true;
   if (IS_WIN) {
     const winDir = process.env.SystemRoot || 'C:\\Windows';
     if (key === toPathKey(path.join(winDir, 'System32'))) return true;
     if (key === toPathKey(winDir)) return true;
+    return false;
   }
+  if (POSIX_TRIVIAL_DIRS.has(norm)) return true;
+  if (IS_MAC && /\.app\/Contents(?:\/|$)/i.test(norm)) return true;
   return false;
 }
 
@@ -178,14 +233,15 @@ async function main() {
       }
     }
     const cwdNorm = typeof payload.cwd === 'string' && payload.cwd.trim()
-      ? normalizeWinPath(payload.cwd)
+      ? fromFileUri(payload.cwd)
       : null;
 
     const validWorkspaces = [];
     const seenKeys = new Set();
     for (const rp of rawPaths) {
-      const norm = normalizeWinPath(rp);
-      if (!norm || !isExistingDirectory(norm)) continue;
+      const decoded = fromFileUri(rp);
+      if (!decoded || !isExistingDirectory(decoded)) continue;
+      const norm = canonicalizeDarwinCase(decoded);
       const key = toPathKey(norm);
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
@@ -197,7 +253,7 @@ async function main() {
       isExistingDirectory(cwdNorm) &&
       !isTrivialFallbackDir(cwdNorm) &&
       !isInternalPluginDir(cwdNorm)
-        ? cwdNorm
+        ? canonicalizeDarwinCase(cwdNorm)
         : null;
     if (validWorkspaces.length === 0 && !validCwd && !(isUserTurnStart && convId)) return;
 

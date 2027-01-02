@@ -1,9 +1,17 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isExistingDirectory, isExistingPath, isWithinRoot, normalizeWinPath } from './workspace.mjs';
+import {
+  canonicalizeDarwinCase,
+  isExistingDirectory,
+  isExistingPath,
+  isWithinRoot,
+  normalizePathForPlatform,
+  normalizeWinPath,
+} from './workspace.mjs';
 
 const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
 const WIN_POWERSHELL_ABS = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
 
 export function resolvePowerShellExe() {
@@ -11,6 +19,26 @@ export function resolvePowerShellExe() {
     return WIN_POWERSHELL_ABS;
   }
   return 'powershell.exe';
+}
+
+export function resolveDarwinExe(absPath, fallback, platform = process.platform) {
+  if (platform === 'darwin') {
+    if (platform !== process.platform || fs.existsSync(absPath)) {
+      return absPath;
+    }
+  }
+  return fallback;
+}
+
+export function getDarwinUtf8Env(extra = {}) {
+  const existingLang = process.env.LANG || '';
+  const lang = /utf-?8/i.test(existingLang) ? existingLang : 'en_US.UTF-8';
+  return {
+    ...process.env,
+    LANG: lang,
+    LC_CTYPE: 'UTF-8',
+    ...extra,
+  };
 }
 
 export function encodePowerShellScript(script) {
@@ -29,11 +57,11 @@ export function stripClixml(text) {
  * Pure helper exported for unit testing. Builds the platform command descriptor
  * for revealing/selecting a file in the native file manager without spawning.
  */
-export function buildRevealCommand(targetPath) {
-  const norm = normalizeWinPath(targetPath);
+export function buildRevealCommand(targetPath, platform = process.platform) {
+  const norm = normalizePathForPlatform(targetPath, platform);
   if (!norm) throw new Error('Target path is empty');
 
-  if (IS_WIN) {
+  if (platform === 'win32') {
     if (/^[A-Z]:\\$/.test(norm)) {
       return {
         mode: 'explorer-root',
@@ -91,16 +119,25 @@ export function buildRevealCommand(targetPath) {
     };
   }
 
-  if (process.platform === 'darwin') {
+  if (platform === 'darwin') {
+    const openExe = resolveDarwinExe('/usr/bin/open', 'open', platform);
+    if (norm === '/') {
+      return {
+        mode: 'open-root',
+        command: openExe,
+        args: ['/'],
+        options: { detached: false, stdio: ['ignore', 'ignore', 'pipe'], env: getDarwinUtf8Env() },
+      };
+    }
     return {
       mode: 'open-r',
-      command: 'open',
+      command: openExe,
       args: ['-R', norm],
-      options: { detached: true, stdio: 'ignore' },
+      options: { detached: false, stdio: ['ignore', 'ignore', 'pipe'], env: getDarwinUtf8Env() },
     };
   }
 
-  const parent = isExistingDirectory(norm) ? norm : path.dirname(norm);
+  const parent = isExistingDirectory(norm) ? norm : path.posix.dirname(norm);
   return {
     mode: 'xdg-open',
     command: 'xdg-open',
@@ -117,11 +154,11 @@ export function buildRevealCommand(targetPath) {
  * Unwraps MethodInvocationException -> InnerException.NativeErrorCode to handle
  * Win32 ERROR_NO_ASSOCIATION (1155) via rundll32 shell32.dll,OpenAs_RunDLL.
  */
-export function buildOpenDefaultCommand(targetPath) {
-  const norm = normalizeWinPath(targetPath);
+export function buildOpenDefaultCommand(targetPath, platform = process.platform) {
+  const norm = normalizePathForPlatform(targetPath, platform);
   if (!norm) throw new Error('Target path is empty');
 
-  if (IS_WIN) {
+  if (platform === 'win32') {
     const psScript = [
       "$ProgressPreference = 'SilentlyContinue'",
       "$ErrorActionPreference = 'Stop'",
@@ -164,12 +201,12 @@ export function buildOpenDefaultCommand(targetPath) {
     };
   }
 
-  if (process.platform === 'darwin') {
+  if (platform === 'darwin') {
     return {
       mode: 'open',
-      command: 'open',
+      command: resolveDarwinExe('/usr/bin/open', 'open', platform),
       args: [norm],
-      options: { detached: true, stdio: 'ignore' },
+      options: { detached: false, stdio: ['ignore', 'ignore', 'pipe'], env: getDarwinUtf8Env() },
     };
   }
 
@@ -178,6 +215,67 @@ export function buildOpenDefaultCommand(targetPath) {
     command: 'xdg-open',
     args: [norm],
     options: { detached: true, stdio: 'ignore' },
+  };
+}
+
+export function buildClipboardCommand(platform = process.platform) {
+  if (platform === 'win32') {
+    const psScript = [
+      "$ProgressPreference = 'SilentlyContinue'",
+      "$ErrorActionPreference = 'Stop'",
+      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+      'Set-Clipboard -Value ([Console]::In.ReadToEnd())',
+    ].join('\n');
+    return {
+      command: resolvePowerShellExe(),
+      args: ['-NoProfile', '-STA', '-EncodedCommand', encodePowerShellScript(psScript)],
+      options: { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] },
+    };
+  }
+  if (platform === 'darwin') {
+    return {
+      command: resolveDarwinExe('/usr/bin/pbcopy', 'pbcopy', platform),
+      args: [],
+      options: { stdio: ['pipe', 'ignore', 'pipe'], env: getDarwinUtf8Env() },
+    };
+  }
+  return {
+    command: 'xclip',
+    args: ['-selection', 'clipboard'],
+    options: { stdio: ['pipe', 'ignore', 'pipe'] },
+  };
+}
+
+export function buildMacFolderPickerCommand(promptText, initialPath = '', platform = 'darwin') {
+  const initNorm = normalizePathForPlatform(initialPath, 'darwin');
+  const hasInit = Boolean(initNorm && (platform !== process.platform || isExistingDirectory(initNorm)));
+  const script = [
+    'on run argv',
+    '  set promptText to item 1 of argv',
+    '  set initPath to ""',
+    '  if (count of argv) >= 2 then set initPath to item 2 of argv',
+    '  try',
+    '    activate',
+    '  end try',
+    '  try',
+    '    if initPath is not "" then',
+    '      try',
+    '        set defaultLoc to (POSIX file initPath) as alias',
+    '        return POSIX path of (choose folder with prompt promptText default location defaultLoc)',
+    '      on error number errNum',
+    '        if errNum is -128 then return ""',
+    '      end try',
+    '    end if',
+    '    return POSIX path of (choose folder with prompt promptText)',
+    '  on error number -128',
+    '    return ""',
+    '  end try',
+    'end run',
+  ].join('\n');
+  return {
+    command: resolveDarwinExe('/usr/bin/osascript', 'osascript', platform),
+    args: ['-e', script, '--', promptText, ...(hasInit ? [initNorm] : [])],
+    options: { stdio: ['ignore', 'pipe', 'pipe'], env: getDarwinUtf8Env() },
   };
 }
 
@@ -199,23 +297,20 @@ export function assertAuthorizedTarget(workspaceRoot, targetPath) {
 export async function revealInExplorer(workspaceRoot, targetPath) {
   const { normTarget } = assertAuthorizedTarget(workspaceRoot, targetPath);
   const spec = buildRevealCommand(normTarget);
-  const child = spawn(spec.command, spec.args, spec.options);
-  child.on('error', (err) => {
-    process.stderr.write(`[quick-files] reveal error: ${err?.message || err}\n`);
-  });
-  child.unref();
-  return { ok: true, mode: spec.mode, targetPath: normTarget };
-}
-
-export async function openWithDefaultApp(workspaceRoot, targetPath) {
-  const { normTarget } = assertAuthorizedTarget(workspaceRoot, targetPath);
-  const spec = buildOpenDefaultCommand(normTarget);
+  if (!IS_MAC) {
+    const child = spawn(spec.command, spec.args, spec.options);
+    child.on('error', (err) => {
+      process.stderr.write(`[quick-files] reveal error: ${err?.message || err}\n`);
+    });
+    child.unref();
+    return { ok: true, mode: spec.mode, targetPath: normTarget };
+  }
   return new Promise((resolve, reject) => {
     let settled = false;
     const child = spawn(spec.command, spec.args, {
       ...spec.options,
-      detached: !IS_WIN,
-      stdio: IS_WIN ? ['ignore', 'ignore', 'pipe'] : 'ignore',
+      detached: false,
+      stdio: ['ignore', 'ignore', 'pipe'],
     });
     let stderr = '';
     if (child.stderr) {
@@ -223,7 +318,49 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
         if (stderr.length < 4096) stderr += chunk.toString('utf8');
       });
     }
-    const timer = IS_WIN
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.unref();
+      resolve({ ok: true, mode: spec.mode, targetPath: normTarget });
+    }, 3000);
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      reject(new Error(`Failed to reveal in Finder: ${err?.message || err}`));
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      if (code === 0) {
+        resolve({ ok: true, mode: spec.mode, targetPath: normTarget });
+      } else {
+        reject(new Error(`Failed to reveal in Finder: ${stderr.trim() || `exit code ${code}`}`));
+      }
+    });
+  });
+}
+
+export async function openWithDefaultApp(workspaceRoot, targetPath) {
+  const { normTarget } = assertAuthorizedTarget(workspaceRoot, targetPath);
+  const spec = buildOpenDefaultCommand(normTarget);
+  const shouldAwait = IS_WIN || IS_MAC;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const child = spawn(spec.command, spec.args, {
+      ...spec.options,
+      detached: !shouldAwait,
+      stdio: shouldAwait ? ['ignore', 'ignore', 'pipe'] : 'ignore',
+    });
+    let stderr = '';
+    if (child.stderr) {
+      child.stderr.on('data', (chunk) => {
+        if (stderr.length < 4096) stderr += chunk.toString('utf8');
+      });
+    }
+    const timer = shouldAwait
       ? setTimeout(() => {
         if (settled) return;
         settled = true;
@@ -239,7 +376,7 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
       reject(new Error(`Unable to launch default application: ${err?.message || err}`));
     });
 
-    if (!IS_WIN) {
+    if (!shouldAwait) {
       child.unref();
       settled = true;
       resolve({ ok: true, mode: spec.mode, targetPath: normTarget });
@@ -253,8 +390,12 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
       if (code === 0) {
         resolve({ ok: true, mode: spec.mode, targetPath: normTarget });
       } else {
-        const cleaned = stripClixml(stderr);
-        reject(new Error(`Failed to open: ${cleaned || `exit code ${code}`}`));
+        const cleaned = IS_WIN ? stripClixml(stderr) : stderr.trim();
+        if (IS_MAC && (cleaned.includes('-10814') || /no application knows how to open/i.test(cleaned))) {
+          reject(new Error(`No default application is associated with this file: ${path.basename(normTarget)}`));
+        } else {
+          reject(new Error(`Failed to open: ${cleaned || `exit code ${code}`}`));
+        }
       }
     });
   });
@@ -263,35 +404,25 @@ export async function openWithDefaultApp(workspaceRoot, targetPath) {
 export function copyToClipboard(text) {
   const value = String(text ?? '');
   return new Promise((resolve, reject) => {
-    if (IS_WIN) {
-      const psScript = [
-        "$ProgressPreference = 'SilentlyContinue'",
-        '$ErrorActionPreference = \'Stop\'',
-        '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
-        'Set-Clipboard -Value ([Console]::In.ReadToEnd())',
-      ].join('\n');
-      const child = spawn(
-        resolvePowerShellExe(),
-        ['-NoProfile', '-STA', '-EncodedCommand', encodePowerShellScript(psScript)],
-        { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] },
-      );
-      let stderr = '';
-      child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
-      child.on('error', reject);
-      child.on('close', (code) => {
-        if (code === 0) resolve({ ok: true });
-        else reject(new Error(stripClixml(stderr) || `Set-Clipboard exited ${code}`));
+    const spec = buildClipboardCommand(process.platform);
+    const child = spawn(spec.command, spec.args, spec.options);
+    let stderr = '';
+    if (child.stderr) {
+      child.stderr.on('data', (d) => {
+        if (stderr.length < 4096) stderr += d.toString('utf8');
       });
-      child.stdin.end(value, 'utf8');
-      return;
     }
-    const cmd = process.platform === 'darwin' ? 'pbcopy' : 'xclip';
-    const args = process.platform === 'darwin' ? [] : ['-selection', 'clipboard'];
-    const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+    if (child.stdin) {
+      child.stdin.on('error', () => {});
+    }
     child.on('error', reject);
     child.on('close', (code) => {
-      if (code === 0) resolve({ ok: true });
-      else reject(new Error(`${cmd} exited ${code}`));
+      if (code === 0) {
+        resolve({ ok: true });
+      } else {
+        const cleaned = IS_WIN ? stripClixml(stderr) : stderr.trim();
+        reject(new Error(cleaned || `${spec.command} exited ${code}`));
+      }
     });
     child.stdin.end(value, 'utf8');
   });
@@ -303,24 +434,10 @@ export function pickFolderDialog(pluginRoot, initialPath = '', locale = '') {
     ? '选择要添加到文件快选的文件夹'
     : 'Select a folder to add to Quick Files';
   if (!IS_WIN) {
-    if (process.platform === 'darwin') {
-      const initNorm = normalizeWinPath(initialPath);
-      const hasInit = Boolean(initNorm && isExistingDirectory(initNorm));
-      const script = [
-        'try',
-        hasInit
-          ? `  set chosen to POSIX path of (choose folder with prompt "${promptText}" default location POSIX file (system attribute "QF_INITIAL_PATH"))`
-          : `  set chosen to POSIX path of (choose folder with prompt "${promptText}")`,
-        '  return chosen',
-        'on error number -128',
-        '  return ""',
-        'end try',
-      ].join('\n');
+    if (IS_MAC) {
+      const spec = buildMacFolderPickerCommand(promptText, initialPath, 'darwin');
       return new Promise((resolve, reject) => {
-        const child = spawn('osascript', ['-e', script], {
-          stdio: ['ignore', 'pipe', 'pipe'],
-          env: hasInit ? { ...process.env, QF_INITIAL_PATH: initNorm } : process.env,
-        });
+        const child = spawn(spec.command, spec.args, spec.options);
         const outChunks = [];
         const errChunks = [];
         child.stdout.on('data', (c) => outChunks.push(c));
@@ -336,7 +453,8 @@ export function pickFolderDialog(pluginRoot, initialPath = '', locale = '') {
           if (!selected) {
             resolve({ cancelled: true, path: null });
           } else {
-            resolve({ cancelled: false, path: normalizeWinPath(selected) });
+            const norm = normalizeWinPath(selected);
+            resolve({ cancelled: false, path: isExistingDirectory(norm) ? canonicalizeDarwinCase(norm) : norm });
           }
         });
       });

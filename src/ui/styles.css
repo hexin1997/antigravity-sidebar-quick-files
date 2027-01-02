@@ -14,7 +14,7 @@
   --qf-border-2: var(--color-border-secondary, #d0d7de);
   --qf-ring: var(--color-ring-primary, #2563eb);
   --qf-check-selected-bg: var(--qf-ring);
-  --qf-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif);
+  --qf-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif);
   --qf-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
   --qf-row-hover: rgba(15, 23, 42, 0.05);
   --qf-row-selected: rgba(37, 99, 235, 0.14);
@@ -73,6 +73,7 @@ html, body {
   font-size: 13px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  overscroll-behavior: contain;
 }
 
 .app-root {
@@ -308,6 +309,7 @@ html, body {
   gap: 4px;
   max-height: 76px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-width: 0;
 }
 
@@ -446,8 +448,10 @@ html, body {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: 2px 6px 10px;
   outline: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -496,6 +500,7 @@ html, body {
   padding-right: 8px;
   border-radius: 6px;
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
   min-width: 0;
   color: var(--qf-fg);
@@ -950,6 +955,7 @@ html[data-theme="dark"] .tree-row.locate-flash:not(.selected) {
   max-height: 200px;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 1px;

@@ -2,6 +2,26 @@
 
 All notable changes to **Quick Files** (`quick-files`) are documented in this file.
 
+## [1.6.2] — 2027-01-03
+
+### Added
+- **Clean macOS adaptation & native polish**:
+  - Zero-TCC native folder picker via pure AppleScript `on run argv` (`osascript` without `tell application "Finder"` or `"System Events"`), with `activate`, inner cancel (`-128`) guard, and a 5-minute tool timeout.
+  - Reliable Finder reveal (`open -R`, plus root `/` handling) and default-app launch (`open`) with exit-code/`stderr` checking and friendly error message for unassociated files (`-10814`).
+  - UTF-8 safe `pbcopy` clipboard helper (`LANG`/`LC_CTYPE` fallback) and `stdin` `EPIPE` error protection across all platforms.
+  - Native macOS typography (`SF Pro Text`, `PingFang SC`, `Hiragino Sans GB`), `-webkit-user-select: none`, `overscroll-behavior: contain` for trackpad bounce, and Apple file-extension icons (`.pages`, `.numbers`, `.dmg`, `.pkg`, `.swift`, `.m`, `.mm`, `.zsh`, `.plist`, `.heic`, `.heif`, `.tiff`, `.m4v`, `.aiff`, `.aac`, `.caf`).
+  - Platform-aware UI labels (`Reveal in Finder` / `在访达中显示`, `~/Projects/MyApp` placeholder) and proper macOS shortcuts (`⌘+F`, `⌘+A`, `⌘+Click`, while leaving `Ctrl+Click` and Emacs `Ctrl+F` intact).
+
+### Fixed
+- **macOS APFS, NFD & POSIX path bugs**:
+  - Added `fs.realpathSync.native` canonicalization on macOS APFS and fixed `isWithinRoot` for `/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, and APFS case-insensitive paths while keeping symlink-escape checks airtight.
+  - Added NFC normalization for search matching and `<mark>` highlights so NFC queries match macOS NFD filenames (e.g., `café` ↔ `cafe\u0301.pdf`).
+  - Preserved POSIX root `/` and literal backslashes in POSIX filenames across parent/prefix helpers; hid macOS custom-folder `Icon\r` files when `showHidden` is off.
+  - Added `~` / `~/` expansion, outer-quote unwrapping, `file://` URI decoding, and backslash-escape cleanup for pasted/dragged paths in manual workspace entry and hooks.
+  - Expanded macOS trivial fallback exclusions (`/`, `/tmp`, `/private/tmp`, `/var`, `/private/var`, `/Applications`, `/System`, `/Library`, `/usr`, `/bin`, `/sbin`, `/etc`, `/private/etc`, `.app/Contents`) and checked executable permissions (`X_OK`) + `~/Applications/Antigravity.app` when discovering `agentapi`.
+  - Cleared `treePointerDown` inside `closeContextMenu()` so macOS right-click flows cannot leave the tree frozen.
+  - Added `#!/usr/bin/env node` shebangs, normalized all text files to LF, and packaged release ZIPs with POSIX Unix permissions (`0755` on scripts, `0644` on other files).
+
 ## [1.6.1] — 2026-12-31
 
 ### Added

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +35,8 @@ const safeInlineJs = (code) => code.replace(/<\/script>/gi, '<\\/script>');
 const outHtml = template
   .replace('/*__INLINE_CSS__*/', () => css)
   .replace('/*__INLINE_JS_BRIDGE__*/', () => safeInlineJs(bridgeJs))
-  .replace('/*__INLINE_JS_APP__*/', () => safeInlineJs(appJs));
+  .replace('/*__INLINE_JS_APP__*/', () => safeInlineJs(appJs))
+  .replace(/\r\n/g, '\n');
 
 const bytes = Buffer.byteLength(outHtml, 'utf8');
 if (bytes > 1024 * 1024) {
